@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Knight Lore — ZX Spectrum (1984)</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Cpath d='M3 3h10v2H3zm2 3h6v7H5z' fill='%23ff0'/%3E%3C/svg%3E">
 <style>
@@ -20,7 +20,9 @@
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
-    height: 100%;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
     background: var(--bg);
     color: var(--text);
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -30,20 +32,36 @@
     justify-content: center;
     overflow: hidden;
     user-select: none;
+    -webkit-user-select: none;
   }
   .machine {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 10px;
-    max-width: 100vw;
-    max-height: 100vh;
-    padding: 10px 14px;
+    gap: 8px;
+    width: 100%;
+    max-width: 960px;
+    height: 100vh;
+    height: 100dvh;
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+    overflow: hidden;
+  }
+  .stage-slot {
+    flex: 1 1 0;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    container-type: size;
+    overflow: hidden;
   }
   .screen-frame {
     position: relative;
+    width: min(100cqw, calc(100cqh * 4 / 3));
+    height: min(100cqh, calc(100cqw * 3 / 4));
     background: #000;
-    border: 14px solid #000;
+    border: 12px solid #000;
     border-radius: 6px;
     box-shadow:
       0 0 0 1px #232733,
@@ -52,14 +70,15 @@
   }
   canvas#screen {
     display: block;
-    width: min(88vw, calc((100vh - 135px) * 4 / 3));
-    height: auto;
-    aspect-ratio: 256 / 192;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
     image-rendering: pixelated;
     image-rendering: crisp-edges;
     background: #000;
     cursor: pointer;
     outline: none;
+    touch-action: manipulation;
   }
   .pause-overlay {
     position: absolute;
@@ -83,7 +102,7 @@
   .zx-stripe {
     position: absolute;
     right: 14px;
-    bottom: -14px;
+    bottom: -12px;
     width: 64px;
     height: 10px;
     background: linear-gradient(
@@ -98,6 +117,7 @@
     pointer-events: none;
   }
   .toolbar {
+    flex: 0 0 auto;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -107,8 +127,7 @@
     border: 1px solid var(--border);
     border-radius: 6px;
     padding: 5px 8px;
-    width: min(88vw, calc((100vh - 135px) * 4 / 3) + 28px);
-    min-width: 320px;
+    width: min(100%, 820px);
   }
   .btn, .sel, .chk {
     background: #1f2330;
@@ -129,13 +148,13 @@
   .sel option { background: #16181f; color: var(--text); }
   .sep { width: 1px; height: 18px; background: var(--border); margin: 0 2px; }
   .status-line {
+    flex: 0 0 auto;
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
-    gap: 10px;
-    width: min(88vw, calc((100vh - 135px) * 4 / 3) + 28px);
-    min-width: 320px;
+    gap: 8px;
+    width: min(100%, 820px);
     font-size: 11px;
     color: var(--muted);
     padding: 0 4px;
@@ -148,14 +167,95 @@
     border-radius: 3px;
     padding: 1px 6px;
   }
+  .touchbar {
+    flex: 0 0 auto;
+    display: none;
+    width: min(100%, 720px);
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 2px;
+  }
+  .touch-dpad {
+    display: grid;
+    grid-template-columns: repeat(2, 66px);
+    grid-template-rows: repeat(2, 46px);
+    gap: 6px;
+  }
+  .touch-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .touch-btn {
+    appearance: none;
+    background: #1a2030;
+    color: #e8edf7;
+    border: 1px solid #35415c;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    cursor: pointer;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .touch-btn.action {
+    min-width: 112px;
+    height: 46px;
+    padding: 0 12px;
+  }
+  .touch-btn.jump {
+    background: #132836;
+    border-color: #297a96;
+    color: #7eeeff;
+  }
+  .touch-btn.pick {
+    background: #2b210e;
+    border-color: #8c641b;
+    color: #ffd066;
+  }
+  .touch-btn.pressed, .touch-btn:active {
+    background: #2d4470;
+    border-color: var(--accent);
+    color: #fff;
+  }
+  @media (pointer: coarse), (max-width: 640px) {
+    .touchbar { display: flex; }
+    #ctrlHint { display: none; }
+    .machine { padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); gap: 6px; }
+    .screen-frame { border-width: 4px; border-radius: 4px; }
+    .zx-stripe { display: none; }
+    .toolbar { padding: 4px 6px; gap: 4px; }
+    .btn, .sel, .chk { font-size: 10.5px; padding: 3px 6px; }
+  }
 </style>
 </head>
 <body>
 <div class="machine">
-  <div class="screen-frame">
-    <canvas id="screen" width="256" height="192" tabindex="0"></canvas>
-    <div class="pause-overlay" id="pauseOverlay"><div class="pause-badge">PAUSED</div></div>
-    <div class="zx-stripe" aria-hidden="true"></div>
+  <div class="stage-slot">
+    <div class="screen-frame">
+      <canvas id="screen" width="256" height="192" tabindex="0"></canvas>
+      <div class="pause-overlay" id="pauseOverlay"><div class="pause-badge">PAUSED</div></div>
+      <div class="zx-stripe" aria-hidden="true"></div>
+    </div>
+  </div>
+
+  <div class="touchbar" id="touchbar" aria-label="Touch controls">
+    <div class="touch-dpad">
+      <button class="touch-btn" data-code="KeyQ" aria-label="Move North-West">&#8598; NW</button>
+      <button class="touch-btn" data-code="KeyP" aria-label="Move North-East">NE &#8599;</button>
+      <button class="touch-btn" data-code="KeyL" aria-label="Move South-West">&#8601; SW</button>
+      <button class="touch-btn" data-code="KeyA" aria-label="Move South-East">SE &#8600;</button>
+    </div>
+    <div class="touch-actions">
+      <button class="touch-btn action jump" data-code="Space" aria-label="Jump">JUMP</button>
+      <button class="touch-btn action pick" data-code="KeyE" aria-label="Pick up or drop object">PICK / DROP</button>
+    </div>
   </div>
 
   <div class="toolbar">
@@ -172,7 +272,7 @@
     <span class="sep"></span>
     <button class="btn" id="btnPause" title="Pause / Resume (Key: Esc)">Pause</button>
     <button class="btn" id="btnMenu" title="Return to Title Menu">Menu</button>
-    <button class="btn" id="btnFullscreen" title="Fullscreen mode (F11)">Fullscreen (F11)</button>
+    <button class="btn" id="btnFullscreen" title="Fullscreen mode (F11 / Double-tap)">Fullscreen (F11)</button>
     <a class="btn" href="../../" style="text-decoration:none;color:inherit;">&larr; All Games</a>
   </div>
 
@@ -3589,7 +3689,37 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
   });
   window.addEventListener("blur", () => {
     game.keys.clear();
+    document.querySelectorAll("#touchbar .touch-btn.pressed").forEach((b) => b.classList.remove("pressed"));
   });
+
+  // Multi-touch phone/tablet controls (isometric 2x2 diagonal D-pad + Jump + Pick/Drop)
+  const activeTouchPointers = new Map();
+  for (const btn of document.querySelectorAll("#touchbar .touch-btn")) {
+    const code = btn.dataset.code;
+    btn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      if (btn.setPointerCapture) {
+        try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+      activeTouchPointers.set(e.pointerId, { btn, code });
+      btn.classList.add("pressed");
+      game.onKeyDown(code, code);
+    });
+    const release = (e) => {
+      const entry = activeTouchPointers.get(e.pointerId);
+      if (!entry) return;
+      activeTouchPointers.delete(e.pointerId);
+      entry.btn.classList.remove("pressed");
+      // Keep key pressed only if another active pointer is holding the same code
+      let stillHeld = false;
+      for (const other of activeTouchPointers.values()) {
+        if (other.code === entry.code) { stillHeld = true; break; }
+      }
+      if (!stillHeld) game.onKeyUp(entry.code);
+    };
+    btn.addEventListener("pointerup", release);
+    btn.addEventListener("pointercancel", release);
+  }
 
   // Constant fixed-timestep 16 Hz simulation loop (62.5 ms/tick)
   const TICK_MS = 62.5;
@@ -3613,6 +3743,7 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
     stage: document.querySelector(".screen-frame"),
     canvas,
     button: document.getElementById("btnFullscreen"),
+    touchBar: document.getElementById("touchbar"),
     aspectRatio: "4 / 3",
     hideSelectors: [".zx-stripe"],
   });
