@@ -1,0 +1,83 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify prebuilt bbcsound.wasm in Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run WasmGC smoke test
+        run: |
+          node -e '
+            const fs = require("fs");
+            const bytes = fs.readFileSync("lib/bbc-sound/wasm/bbcsound.wasm");
+            const mod = new WebAssembly.Module(bytes);
+            const inst = new WebAssembly.Instance(mod, {
+              imports: {
+                "Math.cos": Math.cos,
+                "Math.pow": Math.pow,
+                "Math.round": Math.round,
+                "Math.sin": Math.sin,
+                "Math.tan": Math.tan,
+              },
+            });
+            const w = inst.exports;
+            if (w.ping() !== 76489) throw new Error("Unexpected ping: " + w.ping());
+            w.init(44100);
+            w.sound(0x11, -13, 100, 6);
+            w.render(512);
+            let sumSq = 0;
+            for (let i = 0; i < 512; i++) { const s = w.getSample(i); sumSq += s * s; }
+            const rms = Math.sqrt(sumSq / 512);
+            if (!(rms > 0.05)) throw new Error("Unexpected beep RMS: " + rms);
+            console.log("bbcsound.wasm verified:", bytes.length, "bytes, ping=76489, rms=" + rms.toFixed(4));
+          '
+
+      - name: Assemble static site
+        run: |
+          mkdir -p _site/lib/bbc-sound
+          cp index.html _site/
+          cp -r games _site/games
+          cp -r demos _site/demos
+          cp -r lib/bbc-sound/js _site/lib/bbc-sound/js
+          cp -r lib/bbc-sound/wasm _site/lib/bbc-sound/wasm
+          touch _site/.nojekyll
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "_site"
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

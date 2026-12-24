@@ -1,0 +1,55 @@
+# BBC Micro Games & SN76489 Sound Library
+
+Playable BBC Micro game conversions in JavaScript and a reusable, cycle-accurate BBC Micro **TI SN76489 + MOS `SOUND`/`ENVELOPE` + Speech DAC** sound library available in both **pure JavaScript** and **Java compiled to WebAssembly GC via Google J2Wasm**.
+
+**Live site:** <https://murkle.github.io/bbcgames/>
+
+## Live Pages
+| Page | URL |
+| --- | --- |
+| Games & Demos Launcher | <https://murkle.github.io/bbcgames/> |
+| **Knight Lore** (J2Wasm BBC Audio) | <https://murkle.github.io/bbcgames/games/knight-lore/> |
+| **BBC Sound & Speech Demo (Google J2Wasm)** | <https://murkle.github.io/bbcgames/demos/bbc-sound/wasm.html> |
+| **BBC Sound & Speech Demo (Pure JS)** | <https://murkle.github.io/bbcgames/demos/bbc-sound/> |
+
+## Repository Layout
+```text
+bbcgames/
+├── .github/workflows/
+│   ├── deploy-pages.yml          # Auto-deploys static site to GitHub Pages on push to main
+│   └── build-wasm.yml            # Builds & verifies bbcsound.wasm from Java via Google J2Wasm
+├── index.html                    # Root launcher page
+├── games/
+│   └── knight-lore/
+│       └── index.html            # Knight Lore (loads ../../lib/bbc-sound/wasm/bbc_sound_wasm.js)
+├── demos/
+│   └── bbc-sound/
+│       ├── index.html            # Sound & Speech Demo (Pure JS)
+│       └── wasm.html             # Sound & Speech Demo (Google J2Wasm WasmGC)
+├── lib/
+│   └── bbc-sound/
+│       ├── js/bbc_sound.js       # Standalone single-file JS SN76489 + MOS + Speech library
+│       ├── wasm/
+│       │   ├── bbc_sound_wasm.js # Drop-in WebAudio/AudioWorklet wrapper (embeds bbcsound.wasm)
+│       │   └── bbcsound.wasm     # Prebuilt 14.9 KB Google J2Wasm (WasmGC) binary
+│       └── java/                 # Java DSP sources + Bazel/J2Wasm build config
+├── LICENSE                       # GPL-3.0
+└── README.md
+```
+
+## Adding a New Game
+1. Create `games/<game-name>/index.html`.
+2. Load the shared sound engine using a relative path:
+   ```html
+   <script src="../../lib/bbc-sound/wasm/bbc_sound_wasm.js"></script>
+   <!-- or pure JS: <script src="../../lib/bbc-sound/js/bbc_sound.js"></script> -->
+   ```
+3. Add a card linking to `games/<game-name>/` in the root `index.html`.
+4. Push to `main` — GitHub Actions automatically deploys it to `https://murkle.github.io/bbcgames/games/<game-name>/`.
+
+## Rebuilding `bbcsound.wasm` from Java (Google J2Wasm)
+See [`lib/bbc-sound/README.md`](lib/bbc-sound/README.md) for Bazel/J2Wasm build and verification commands.
+
+## Credits & License
+- SN76489 chip timing, BBC Sallen-Key board filter, Master 128 internal speaker EQ, and 201-tap Kaiser polyphase resampler adapted from [jsbeeb](https://github.com/mattgodbolt/jsbeeb).
+- Licensed under the **GNU General Public License v3.0** (`LICENSE`).

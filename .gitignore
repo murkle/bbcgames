@@ -1,0 +1,10 @@
+# Bazel build symlinks & outputs
+lib/bbc-sound/java/bazel-*
+lib/bbc-sound/java/MODULE.bazel.lock
+
+# Local / OS junk
+.DS_Store
+Thumbs.db
+_site/
+*.zip
+node_modules/

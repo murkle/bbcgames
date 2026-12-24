@@ -1,0 +1,89 @@
+name: Build & Verify J2Wasm (bbcsound.wasm)
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "lib/bbc-sound/java/**"
+      - ".github/workflows/build-wasm.yml"
+  pull_request:
+    paths:
+      - "lib/bbc-sound/java/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-j2wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Cache Bazel repository & disk cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/bazel-repo
+            ~/.cache/bazel-disk
+          key: bazel-j2wasm-${{ runner.os }}-${{ hashFiles('lib/bbc-sound/java/MODULE.bazel', 'lib/bbc-sound/java/.bazelversion') }}
+          restore-keys: |
+            bazel-j2wasm-${{ runner.os }}-
+
+      - name: Build bbcsound.wasm with Google J2Wasm
+        working-directory: lib/bbc-sound/java
+        run: |
+          mkdir -p ~/.cache/bazel-repo ~/.cache/bazel-disk
+          bazel build \
+            --repository_cache=~/.cache/bazel-repo \
+            --disk_cache=~/.cache/bazel-disk \
+            //src/main/java/com/bbcsound:bbcsound
+
+      - name: Verify compiled bbcsound.wasm in Node.js
+        run: |
+          node -e '
+            const fs = require("fs");
+            const bytes = fs.readFileSync("lib/bbc-sound/java/bazel-bin/src/main/java/com/bbcsound/bbcsound.wasm");
+            const mod = new WebAssembly.Module(bytes);
+            const inst = new WebAssembly.Instance(mod, {
+              imports: {
+                "Math.cos": Math.cos,
+                "Math.pow": Math.pow,
+                "Math.round": Math.round,
+                "Math.sin": Math.sin,
+                "Math.tan": Math.tan,
+              },
+            });
+            const w = inst.exports;
+            if (w.ping() !== 76489) throw new Error("ping failed");
+            w.init(44100);
+            w.defineEnvelope(1, 1, 14, 0, 0, 19, 0, 0, 0, 0, 0, -127, 90, 80);
+            w.sound(0x11, 1, 79, 3);
+            w.sound(0x10, -15, 3, 3);
+            w.render(4410);
+            let sumSq = 0;
+            for (let i = 0; i < 4410; i++) { const s = w.getSample(i); sumSq += s * s; }
+            const rms = Math.sqrt(sumSq / 4410);
+            if (Math.abs(rms - 0.0522) > 0.005 || w.inspectAttenuation(2) !== 15) {
+              throw new Error("Knight Lore ENV 1 check failed: rms=" + rms + " atten=" + w.inspectAttenuation(2));
+            }
+            console.log("J2Wasm CI build verified:", bytes.length, "bytes, Knight Lore ENV 1 rms=" + rms.toFixed(4));
+          '
+
+      - name: Upload compiled bbcsound.wasm artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bbcsound-wasm
+          path: lib/bbc-sound/java/bazel-bin/src/main/java/com/bbcsound/bbcsound.wasm

@@ -1,0 +1,25 @@
+module(
+    name = "bbc_sound_j2wasm",
+)
+
+_J2CL_VERSION = "20261026"
+
+bazel_dep(
+    name = "j2cl",
+    version = _J2CL_VERSION,
+)
+
+bazel_dep(
+    name = "rules_closure",
+    version = "0.18.0",
+)
+
+bazel_dep(name = "rules_jvm_external", version = "7.2")
+
+maven = use_extension("@rules_jvm_external//:extensions.bzl", "maven")
+maven.install(
+    repositories = [
+        "https://maven-central.storage-download.googleapis.com/maven2",
+        "https://repo1.maven.org/maven2",
+    ],
+)

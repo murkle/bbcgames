@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BBC Micro Games &amp; SN76489 Sound Library</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230c0e13'/%3E%3Crect x='2' y='4' width='2.5' height='8' rx='1' fill='%23ff5566'/%3E%3Crect x='5.5' y='4' width='2.5' height='8' rx='1' fill='%23ffb833'/%3E%3Crect x='9' y='4' width='2.5' height='8' rx='1' fill='%2344e58a'/%3E%3Crect x='12.5' y='4' width='2.5' height='8' rx='1' fill='%2338e4ff'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #0b0d12;
+    --panel: #141822;
+    --panel-hi: #1b2130;
+    --border: #283044;
+    --text: #e8edf7;
+    --muted: #8d97ae;
+    --amber: #ffb833;
+    --cyan: #38e4ff;
+    --red: #ff5566;
+    --green: #44e58a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(circle at top center, #141b2d 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 13px;
+    line-height: 1.55;
+    min-height: 100vh;
+    padding: 28px 20px 48px;
+  }
+  .wrap { max-width: 1020px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+  header {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 22px 24px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+  }
+  .bbc-stripe {
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    border-radius: 2px;
+    background: var(--red);
+    box-shadow: 15px 0 0 var(--amber), 30px 0 0 var(--green), 45px 0 0 var(--cyan);
+    margin-right: 58px;
+    vertical-align: middle;
+  }
+  header h1 { font-size: 20px; color: var(--amber); letter-spacing: 0.4px; }
+  header p { color: var(--muted); margin-top: 6px; max-width: 660px; font-size: 12px; }
+  .gh-link {
+    color: var(--text);
+    text-decoration: none;
+    background: var(--panel-hi);
+    border: 1px solid #3a4560;
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-size: 12px;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .gh-link:hover { border-color: var(--cyan); color: var(--cyan); background: #162433; }
+  .section-title {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    color: var(--cyan);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .section-title::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 16px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    transition: border-color 0.15s, transform 0.1s;
+  }
+  .card:hover { border-color: #465475; transform: translateY(-1px); }
+  .card.featured { border-color: #5b451c; }
+  .card.featured:hover { border-color: var(--amber); }
+  .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .card h2 { font-size: 16px; color: var(--text); }
+  .card.featured h2 { color: var(--amber); }
+  .badges { display: flex; flex-wrap: wrap; gap: 6px; }
+  .badge {
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 99px;
+    border: 1px solid #33405c;
+    background: #101521;
+    color: var(--muted);
+  }
+  .badge.wasm { border-color: #215a69; color: var(--cyan); background: #0d2029; }
+  .badge.amber { border-color: #6b4e16; color: var(--amber); background: #221a0b; }
+  .badge.green { border-color: #1f5c3e; color: var(--green); background: #0e2418; }
+  .card p { color: var(--muted); font-size: 12px; flex: 1; }
+  .controls-hint {
+    background: #0e121a;
+    border: 1px solid #222a3b;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 11px;
+    color: #b8c2d8;
+  }
+  .controls-hint kbd {
+    background: #1d2434;
+    border: 1px solid #39445e;
+    border-radius: 3px;
+    padding: 1px 5px;
+    font: inherit;
+    color: var(--amber);
+  }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+  .btn {
+    display: inline-block;
+    text-decoration: none;
+    padding: 8px 14px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid #3a4560;
+    background: var(--panel-hi);
+    color: var(--text);
+    transition: background 0.12s, border-color 0.12s;
+  }
+  .btn:hover { background: #263047; border-color: var(--cyan); color: var(--cyan); }
+  .btn.primary {
+    background: #2b210e;
+    border-color: var(--amber);
+    color: var(--amber);
+  }
+  .btn.primary:hover { background: var(--amber); color: #0b0d12; }
+  .btn.cyan {
+    background: #102430;
+    border-color: var(--cyan);
+    color: var(--cyan);
+  }
+  .btn.cyan:hover { background: var(--cyan); color: #0b0d12; }
+  pre.snippet {
+    background: #090b10;
+    border: 1px solid #222938;
+    border-radius: 6px;
+    padding: 12px 14px;
+    font-size: 11.5px;
+    color: var(--green);
+    overflow-x: auto;
+  }
+  footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 11px;
+    padding-top: 8px;
+    border-top: 1px solid #1e2433;
+  }
+  footer a { color: var(--cyan); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1><span class="bbc-stripe"></span>BBC Micro Games &amp; SN76489 Sound Library</h1>
+      <p>Playable BBC Micro &amp; 8-bit classic conversions in JavaScript, powered by a standalone TI SN76489 sound &amp; speech engine available in both pure JavaScript and Java compiled to WebAssembly GC via Google J2Wasm.</p>
+    </div>
+    <a class="gh-link" href="https://github.com/murkle/bbcgames" target="_blank" rel="noopener">View on GitHub &rarr;</a>
+  </header>
+
+  <section>
+    <div class="section-title">Playable Games</div>
+    <div class="grid">
+      <article class="card featured">
+        <div class="card-head">
+          <h2>Knight Lore</h2>
+          <div class="badges">
+            <span class="badge wasm">Google J2Wasm Audio</span>
+            <span class="badge amber">BBC Micro SFX</span>
+            <span class="badge green">Clash-Free Colour</span>
+          </div>
+        </div>
+        <p>Ultimate Play the Game's 1984 isometric Filmation classic — smooth constant frame rate, clash-free multi-colour sprite palettes, authentic BBC Micro SN76489 SFX &amp; tunes running inside a 14.9 KB J2Wasm WasmGC AudioWorklet, and optional infinite lives.</p>
+        <div class="controls-hint">
+          Rotate/Move: <kbd>&larr;</kbd> <kbd>&rarr;</kbd> <kbd>&uarr;</kbd> or Directional: <kbd>Q</kbd><kbd>A</kbd> <kbd>P</kbd><kbd>L</kbd> &middot; Jump: <kbd>Space</kbd> / <kbd>Z</kbd> &middot; Drop: <kbd>X</kbd> / <kbd>Shift</kbd> &middot; Pause: <kbd>Esc</kbd>
+        </div>
+        <div class="actions">
+          <a class="btn primary" href="games/knight-lore/">Play Knight Lore &rarr;</a>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-title">Interactive Sound &amp; Speech Demos</div>
+    <div class="grid">
+      <article class="card">
+        <div class="card-head">
+          <h2>BBC Sound &amp; Speech Demo (J2Wasm)</h2>
+          <div class="badges">
+            <span class="badge wasm">14.9 KB WasmGC</span>
+            <span class="badge green">AudioWorklet</span>
+          </div>
+        </div>
+        <p>Full 500 kHz TI SN76489, BBC Sallen-Key board &amp; Master 128 internal speaker EQ, 201-tap Kaiser resampler, MOS 100 Hz <code>SOUND</code>/<code>ENVELOPE</code>, <em>Exile</em> pulse-RLE speech, <em>Repton 2</em> &amp; <em>Citadel</em> speech, and Superior Software <code>SPEECH!</code> v1.03 ROM synthesizer — running in Java compiled via Google J2Wasm.</p>
+        <div class="actions">
+          <a class="btn cyan" href="demos/bbc-sound/wasm.html">Open J2Wasm Demo &rarr;</a>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2>BBC Sound &amp; Speech Demo (Pure JS)</h2>
+          <div class="badges">
+            <span class="badge amber">Single-File JS</span>
+            <span class="badge green">Zero Dependencies</span>
+          </div>
+        </div>
+        <p>The exact same interactive SN76489 oscilloscope, game SFX, authentic BBC Micro speech clips, Superior Software <code>SPEECH!</code> ROM synthesizer, WAV/MP3 auditioner, polyphonic keyboard, and 14-parameter <code>ENVELOPE</code> lab powered by standalone <code>bbc_sound.js</code>.</p>
+        <div class="actions">
+          <a class="btn" href="demos/bbc-sound/">Open Pure JS Demo &rarr;</a>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-title">Shared BBC Sound Library</div>
+    <div class="card">
+      <p>Both <code>bbc_sound_wasm.js</code> (Java &rarr; Google J2Wasm WasmGC) and <code>bbc_sound.js</code> (pure JS) expose the exact same drop-in <code>BBCSound.BBCSoundEngine</code> API for any BBC Micro game conversion:</p>
+      <pre class="snippet">&lt;!-- Drop-in Google J2Wasm WasmGC engine (or swap for lib/bbc-sound/js/bbc_sound.js) --&gt;
+&lt;script src="https://murkle.github.io/bbcgames/lib/bbc-sound/wasm/bbc_sound_wasm.js"&gt;&lt;/script&gt;
+&lt;script&gt;
+  const bbc = new BBCSound.BBCSoundEngine({ output: "board", board: "bbc" });
+  window.addEventListener("pointerdown", async () =&gt; {
+    await bbc.start();
+    bbc.sound(0x11, -13, 100, 6); // Authentic BBC Micro Ctrl-G 512 Hz beep
+  }, { once: true });
+&lt;/script&gt;</pre>
+      <div class="actions">
+        <a class="btn" href="lib/bbc-sound/wasm/bbc_sound_wasm.js">bbc_sound_wasm.js</a>
+        <a class="btn" href="lib/bbc-sound/wasm/bbcsound.wasm">bbcsound.wasm (14.9 KB)</a>
+        <a class="btn" href="lib/bbc-sound/js/bbc_sound.js">bbc_sound.js</a>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    Licensed under <a href="https://github.com/murkle/bbcgames/blob/main/LICENSE" target="_blank" rel="noopener">GPL-3.0</a> &middot; SN76489 DSP &amp; analog filter models adapted from <a href="https://github.com/mattgodbolt/jsbeeb" target="_blank" rel="noopener">jsbeeb</a>
+  </footer>
+</div>
+</body>
+</html>

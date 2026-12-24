@@ -1,0 +1,1189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BBC Micro SN76489 Sound &amp; Speech Demo — bbc_sound.js</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230c0e13'/%3E%3Cpath d='M3 10L6 5l3 6 4-7' stroke='%2338e4ff' stroke-width='2' fill='none'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #0c0e13;
+    --panel: #151922;
+    --panel-hi: #1c2230;
+    --border: #2a3142;
+    --text: #e6ebf5;
+    --muted: #8b95ab;
+    --amber: #ffb833;
+    --cyan: #38e4ff;
+    --red: #ff5566;
+    --green: #44e58a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 13px;
+    line-height: 1.45;
+    padding: 20px;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+  header {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px 18px;
+  }
+  .brand h1 { font-size: 17px; color: var(--amber); letter-spacing: 0.5px; }
+  .brand p { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .bbc-stripe {
+    display: inline-block; width: 10px; height: 10px; border-radius: 2px;
+    background: var(--red); box-shadow: 14px 0 0 var(--amber), 28px 0 0 var(--green), 42px 0 0 var(--cyan);
+    margin-right: 52px; vertical-align: middle;
+  }
+  .top-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px;
+  }
+  .card h2 {
+    font-size: 13px; color: var(--cyan); text-transform: uppercase; letter-spacing: 1px;
+    margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .card h2 span.sub { font-size: 11px; color: var(--muted); text-transform: none; letter-spacing: 0; font-weight: 400; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 16px; }
+  .btn-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+  button, select, input[type="file"]::file-selector-button {
+    background: var(--panel-hi); color: var(--text); border: 1px solid #384158;
+    border-radius: 5px; padding: 7px 12px; font: inherit; font-size: 12px; cursor: pointer;
+    transition: background 0.12s, border-color 0.12s, transform 0.05s;
+  }
+  button:hover, select:hover { background: #262e42; border-color: #586688; }
+  button:active { transform: translateY(1px); }
+  button.active { border-color: var(--cyan); color: var(--cyan); background: #162635; }
+  button.amber { border-color: #7c5618; color: var(--amber); }
+  button.amber:hover { border-color: var(--amber); background: #2b2110; }
+  button.danger { border-color: #6b2430; color: var(--red); }
+  button.danger:hover { border-color: var(--red); background: #2e1419; }
+  .scope-row {
+    display: grid; grid-template-columns: 1fr 270px; gap: 14px; align-items: stretch;
+  }
+  @media (max-width: 760px) { .scope-row { grid-template-columns: 1fr; } .grid-2 { grid-template-columns: 1fr; } }
+  canvas#scope {
+    width: 100%; height: 116px; background: #070a0f; border: 1px solid #222938;
+    border-radius: 6px; display: block;
+  }
+  .mixer {
+    display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+    background: #10131b; border: 1px solid #222938; border-radius: 6px; padding: 10px 12px;
+  }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  label.inline { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  input[type="range"] { accent-color: var(--cyan); }
+  .piano { display: flex; gap: 3px; margin-top: 10px; user-select: none; }
+  .piano button {
+    flex: 1; padding: 18px 4px 8px; text-align: center; font-size: 11px;
+    background: #e9eef8; color: #111; border: 1px solid #9aa4ba; border-radius: 0 0 5px 5px;
+  }
+  .piano button.sharp { background: #1e2433; color: #cbd5eb; border-color: #3a445e; }
+  .piano button:hover { background: var(--cyan); color: #000; }
+  .env-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(68px, 1fr)); gap: 6px; margin: 10px 0;
+  }
+  .env-field {
+    background: #10131b; border: 1px solid #252c3d; border-radius: 5px; padding: 5px 7px;
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .env-field label { font-size: 10px; color: var(--muted); }
+  .env-field input {
+    width: 100%; background: transparent; border: none; color: var(--amber);
+    font: inherit; font-size: 13px; font-weight: 600; outline: none;
+  }
+  .code-box {
+    background: #090b10; border: 1px solid #222938; border-radius: 5px; padding: 8px 10px;
+    font-size: 11px; color: var(--green); white-space: pre-wrap; word-break: break-word; margin-top: 8px;
+  }
+  .status-bar {
+    font-size: 11px; color: var(--muted); display: flex; justify-content: space-between;
+    flex-wrap: wrap; gap: 8px; padding: 2px 4px;
+  }
+  .status-bar b { color: var(--text); }
+  .chip-btn { padding: 3px 8px; font-size: 11px; border-radius: 99px; background: #141a28; color: var(--muted); }
+  .chip-btn:hover { color: var(--text); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <h1><span class="bbc-stripe"></span>bbc_sound.js &mdash; BBC Micro SN76489 Sound &amp; Speech Demo</h1>
+      <p>500 kHz TI SN76489 + BBC Sallen-Key Filter + 201-Tap Kaiser Resampler (ported from jsbeeb) + MOS SOUND/ENVELOPE + 4-bit Speech DAC</p>
+    </div>
+    <div class="top-controls">
+      <select id="selOutput" title="BBC analog output filter stage">
+        <option value="board" selected>Output: BBC Board (7.2 kHz Sallen-Key)</option>
+        <option value="speaker">Output: Master 128 Internal Speaker</option>
+        <option value="off">Output: Raw Chip (Filter Off)</option>
+      </select>
+      <select id="selBoard" title="Hardware circuit model">
+        <option value="bbc" selected>Model B / Master</option>
+        <option value="compact">Master Compact</option>
+      </select>
+      <button class="danger" id="btnStop">Silence All</button>
+      <a href="wasm.html" style="color:var(--cyan);text-decoration:none;font-size:12px;padding:6px 10px;border:1px solid #384158;border-radius:5px;background:var(--panel-hi);">J2Wasm Version</a>
+      <a href="../../" style="color:var(--muted);text-decoration:none;font-size:12px;padding:6px 10px;border:1px solid #2a3142;border-radius:5px;">&larr; All Games</a>
+    </div>
+  </header>
+
+  <div class="card">
+    <h2>Live Output Oscilloscope &amp; Channel Mixer <span class="sub" id="audioStatus">Click any button to start AudioWorklet</span></h2>
+    <div class="scope-row">
+      <canvas id="scope" width="760" height="116"></canvas>
+      <div class="mixer">
+        <div>
+          <div style="font-size:11px;color:var(--muted);margin-bottom:6px;">Channel Enable (SN76489)</div>
+          <div class="btn-grid">
+            <button class="active" data-ch="0">Tone 0</button>
+            <button class="active" data-ch="1">Tone 1</button>
+            <button class="active" data-ch="2">Tone 2</button>
+            <button class="active" data-ch="3">Noise</button>
+          </div>
+        </div>
+        <label class="inline">
+          Speaker EQ
+          <input type="range" id="rngSpeaker" min="0" max="100" value="100" style="flex:1;">
+          <span id="lblSpeaker" style="width:34px;text-align:right;color:var(--text);">100%</span>
+        </label>
+        <label class="inline">
+          Master Gain
+          <input type="range" id="rngGain" min="20" max="240" value="150" style="flex:1;">
+          <span id="lblGain" style="width:34px;text-align:right;color:var(--text);">1.5x</span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <!-- Section 1: Classic BBC Micro Game SFX -->
+    <div class="card">
+      <h2>1. BBC Micro Game SFX <span class="sub">MOS SOUND &amp; ENVELOPE</span></h2>
+      <div class="btn-grid" id="sfxButtons">
+        <button data-sfx="boot" class="amber">BBC Boot Beep</button>
+        <button data-sfx="laser">Laser Zap</button>
+        <button data-sfx="explosion">Explosion</button>
+        <button data-sfx="siren">UFO Siren</button>
+        <button data-sfx="jump">Knight Lore Jump (BBC)</button>
+        <button data-sfx="sparkle">Knight Lore Sparkle (BBC)</button>
+        <button data-sfx="howl">Knight Lore Transform (BBC)</button>
+        <button data-sfx="portcullis">Knight Lore Thud/Gate (BBC)</button>
+        <button data-sfx="coin">Coin / 1-Up</button>
+        <button data-sfx="periodic">Periodic Bass</button>
+      </div>
+      <div class="code-box" id="sfxCode">// Click an SFX preset above to hear it and inspect its BBC MOS calls</div>
+    </div>
+
+    <!-- Section 2: Authentic BBC Micro Game Speech & Superior Software SPEECH! ROM -->
+    <div class="card">
+      <h2>2. Authentic BBC Micro Speech <span class="sub">Exile / Repton 2 / Citadel / SPEECH! ROM</span></h2>
+      <div class="btn-grid" id="speechButtons" style="margin-bottom:10px;">
+        <button data-clip="exile_welcome" class="amber">Exile: "Welcome to the world of Exile"</button>
+        <button data-clip="exile_ow" class="amber">Exile: "Ow!" (Pain)</button>
+        <button data-clip="repton2" class="amber">Repton 2: Loading Speech</button>
+        <button data-clip="citadel" class="amber">Citadel: Loading Speech</button>
+        <button data-clip="repton2_ad">Repton 2: "Watch out for Speech!"</button>
+        <button data-clip="exile_destroy">Exile: "Destroy!"</button>
+        <button data-clip="exile_alien">Exile: "Alien, die!"</button>
+      </div>
+
+      <div style="border-top:1px solid var(--border); padding-top:10px; margin-top:6px;">
+        <div style="font-size:12px; color:var(--amber); font-weight:600; margin-bottom:6px;">
+          Superior Software SPEECH! v1.03 ROM Synthesizer <span style="color:var(--muted); font-weight:400;">(David Hoskins, 1985)</span>
+        </div>
+        <div class="row" style="margin-bottom:8px;">
+          <input type="text" id="speechText" value="Welcome to the BBC Micro" placeholder="Type any English text (e.g. Superior Software, Ghoti, 123)..." style="flex:1; min-width:190px; background:#10131b; border:1px solid #333c52; border-radius:6px; padding:7px 10px; color:var(--text); font:inherit;">
+          <button id="btnSpeakRom" class="amber">Speak! (*SAY)</button>
+        </div>
+        <div class="row" style="margin-bottom:8px;">
+          <label class="inline">
+            *PITCH
+            <select id="selRomPitch"></select>
+          </label>
+          <label class="inline" style="cursor:pointer;">
+            <input type="checkbox" id="chkRawPhonemes" style="accent-color:var(--accent);">
+            Raw *SPEAK phonemes
+          </label>
+          <span style="flex:1;"></span>
+          <button class="chip-btn" data-say="Superior Software">Superior</button>
+          <button class="chip-btn" data-say="BBC Micro 123">BBC 123</button>
+          <button class="chip-btn" data-say="Ghoti">Ghoti</button>
+          <button class="chip-btn" data-say="Knight Lore">Knight Lore</button>
+        </div>
+      </div>
+
+      <div class="row" style="border-top:1px solid var(--border); padding-top:8px; margin-top:4px;">
+        <label class="inline" style="flex:1;">
+          Audition WAV/MP3 via SN76489:
+          <input type="file" id="fileAudio" accept="audio/*" style="max-width:210px;color:var(--muted);">
+        </label>
+        <select id="selSpeechMode">
+          <option value="1ch">1-Ch 4-bit</option>
+          <option value="packed2ch" selected>2-Ch Packed</option>
+          <option value="3ch">3-Ch High-Res</option>
+        </select>
+        <select id="selSpeechRate">
+          <option value="6000">6 kHz</option>
+          <option value="8000" selected>8 kHz</option>
+          <option value="11025">11 kHz</option>
+        </select>
+      </div>
+      <div class="code-box" id="speechCode">// Exact SN76489 hardware speech: Exile 7812.5 Hz VIA pulse-RLE &amp; Superior Software SPEECH! v1.03</div>
+    </div>
+  </div>
+
+  <!-- Section 3: Polyphonic Music & Playable Keyboard -->
+  <div class="card">
+    <h2>3. 3-Channel Polyphonic Music &amp; Mini Synth <span class="sub">Keys A-K play C4-C5</span></h2>
+    <div class="row">
+      <button id="btnTuneKnight" class="amber">Play: Knight Lore Fanfare</button>
+      <button id="btnTuneCastle" class="amber">Play: Gothic Castle Loop</button>
+      <button id="btnTuneStop">Stop Music</button>
+      <span style="flex:1;"></span>
+      <label class="inline">
+        Keyboard Voice:
+        <select id="selVoice">
+          <option value="pluck">Harpsichord Pluck (Env 1)</option>
+          <option value="vibrato">Vibrato Lead (Env 2)</option>
+          <option value="organ">Sustained Organ (-12)</option>
+          <option value="bass">Periodic Noise Bass (Ch 0 + Ch 1)</option>
+        </select>
+      </label>
+    </div>
+    <div class="piano" id="piano"></div>
+  </div>
+
+  <!-- Section 4: Interactive BBC ENVELOPE Lab -->
+  <div class="card">
+    <h2>4. Interactive BBC BASIC ENVELOPE Lab <span class="sub">Edit any of the 14 parameters and test live</span></h2>
+    <div class="env-grid" id="envGrid"></div>
+    <div class="row">
+      <label class="inline">Channel <select id="envCh"><option value="17">1 (Tone, Flush)</option><option value="16">0 (Noise, Flush)</option></select></label>
+      <label class="inline">Pitch <input type="number" id="envPitch" value="72" min="0" max="255" style="width:62px;background:#10131b;border:1px solid #333c52;border-radius:4px;padding:4px 6px;color:var(--text);font:inherit;"></label>
+      <label class="inline">Duration (20ths) <input type="number" id="envDur" value="12" min="1" max="100" style="width:62px;background:#10131b;border:1px solid #333c52;border-radius:4px;padding:4px 6px;color:var(--text);font:inherit;"></label>
+      <button id="btnPlayEnv" class="amber">Play ENVELOPE</button>
+    </div>
+    <div class="code-box" id="envCode"></div>
+  </div>
+
+  <div class="status-bar">
+    <span>Loaded standalone library: <b>bbc_sound.js</b> (GPL-3.0, DSP core from jsbeeb)</span>
+    <span>Tip: Try switching Output between <b>BBC Board</b> and <b>Master 128 Internal Speaker</b> while speech plays!</span>
+  </div>
+</div>
+
+<script src="../../lib/bbc-sound/js/bbc_sound.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  const bbc = new BBCSound.BBCSoundEngine({
+    output: "board",
+    board: "bbc",
+    masterGain: 1.5,
+  });
+
+  let started = false;
+  let analyser = null;
+  let musicTimer = null;
+  const mutedChannels = [false, false, false, false];
+
+  async function ensureStarted() {
+    if (!started) {
+      started = true;
+      await bbc.start();
+      if (bbc.ctx && bbc.gainNode && !analyser) {
+        analyser = bbc.ctx.createAnalyser();
+        analyser.fftSize = 2048;
+        bbc.gainNode.connect(analyser);
+      }
+      defineDemoEnvelopes();
+      const mode = bbc.workletNode ? "AudioWorklet (dedicated thread)" : "ScriptProcessor fallback";
+      document.getElementById("audioStatus").textContent = "Running: " + mode + " @ " + (bbc.ctx ? bbc.ctx.sampleRate : 44100) + " Hz";
+    } else if (bbc.ctx && bbc.ctx.state === "suspended") {
+      bbc.ctx.resume();
+    }
+  }
+
+  function defineDemoEnvelopes() {
+    // 1: Harpsichord pluck
+    bbc.defineEnvelope(1, 2, 0, 0, 0, 0, 0, 0, 64, -10, -2, -26, 120, 70);
+    // 2: Vibrato lead
+    bbc.defineEnvelope(2, 2, 2, -2, 0, 2, 2, 0, 50, -4, -1, -16, 112, 88);
+    // 3: Deep bass
+    bbc.defineEnvelope(3, 2, 0, 0, 0, 0, 0, 0, 60, -8, -2, -22, 110, 68);
+    // 4: Laser zap (fast downward pitch sweep)
+    bbc.defineEnvelope(4, 129, -12, -8, -4, 4, 4, 4, 120, -10, -6, -30, 120, 48);
+    // 5: Explosion (slow noise decay)
+    bbc.defineEnvelope(5, 131, 0, 0, 0, 0, 0, 0, 126, -8, -5, -14, 126, 36);
+    // 6: UFO Siren (repeating pitch triangle)
+    bbc.defineEnvelope(6, 2, 4, -4, 0, 8, 8, 0, 60, -2, 0, -20, 110, 96);
+    // 7: EXACT BBC Knight Lore ENV 1 ($08C0) - silent Ch 1 sweep clocking Ch 0 periodic noise (Jump!)
+    bbc.defineEnvelope(7, 1, 14, 0, 0, 19, 0, 0, 0, 0, 0, -127, 90, 80);
+    // 8: Magic sparkle trill
+    bbc.defineEnvelope(8, 1, 8, -8, 12, 1, 1, 1, 100, -12, -6, -28, 112, 32);
+    // 9: EXACT BBC Knight Lore ENV 2 ($08D0) - mod-256 pitch-wrapping werewolf transform warble
+    bbc.defineEnvelope(9, 1, -82, 0, 0, 100, 0, 0, 126, -5, 0, -126, 126, 110);
+    // 10: EXACT BBC Knight Lore ENV 3 ($08E0) - heavy downward thud / portcullis impact
+    bbc.defineEnvelope(10, 1, -89, 0, 0, 100, 0, 0, 126, -8, -8, -8, 126, 100);
+  }
+
+  function stopMusic() {
+    if (musicTimer) {
+      clearTimeout(musicTimer);
+      musicTimer = null;
+    }
+    bbc.flush();
+  }
+
+  // -------------------------------------------------------------------------
+  // 1. Classic BBC Micro Game SFX
+  // -------------------------------------------------------------------------
+  const SFX_PRESETS = {
+    boot: {
+      code: "bbc.sound(0x11, -13, 100, 6); // Authentic BBC Micro Ctrl-G / power-on 512 Hz beep",
+      run() { bbc.sound(0x11, -13, 100, 6); }
+    },
+    laser: {
+      code: "bbc.defineEnvelope(4, 129, -12,-8,-4, 4,4,4, 120,-10,-6,-30, 120,48); bbc.sound(0x11, 4, 185, 5);",
+      run() { bbc.sound(0x11, 4, 185, 5); }
+    },
+    explosion: {
+      code: "bbc.defineEnvelope(5, 131, 0,0,0, 0,0,0, 126,-8,-5,-14, 126,36); bbc.sound(0x10, 5, 6, 18);",
+      run() { bbc.sound(0x10, 5, 6, 18); bbc.sound(0x11, 10, 38, 4); }
+    },
+    siren: {
+      code: "bbc.defineEnvelope(6, 2, 4,-4,0, 8,8,0, 60,-2,0,-20, 110,96); bbc.sound(0x11, 6, 96, 26);",
+      run() { bbc.sound(0x11, 6, 96, 26); }
+    },
+    jump: {
+      code: "ENVELOPE 1,1,14,0,0,19,0,0,0,0,0,-127,90,80 : SOUND &11,1,79,3 : SOUND &10,-15,3,3 // Exact BBC Knight Lore $1730",
+      run() { bbc.sound(0x11, 7, 79, 3); bbc.sound(0x10, -15, 3, 3); }
+    },
+    sparkle: {
+      code: "SOUND &10,-15,3,1 : SOUND &11,0,200-t2,1 -> SOUND &10,-15,7,1 : SOUND &11,0,250-t1-t2,1 // Exact BBC Knight Lore $161C",
+      run() {
+        let s = 0;
+        const tick = () => {
+          const t1 = ((s ^ 112) << 2) & 0xff, t2 = (t1 << 1) & 0xff;
+          bbc.sound(0x10, -15, 3, 1); bbc.sound(0x11, 0, (200 - t2) & 0xff, 1);
+          setTimeout(() => { bbc.sound(0x10, -15, 7, 1); bbc.sound(0x11, 0, (250 - t1 - t2) & 0xff, 1); }, 18);
+          if (++s < 6) setTimeout(tick, 55);
+        };
+        tick();
+      }
+    },
+    howl: {
+      code: "ENVELOPE 2,1,-82,0,0,100,0,0,126,-5,0,-126,126,110 : SOUND &11,2,RND AND 3,2 // Exact BBC Knight Lore $165A",
+      run() {
+        let k = 0;
+        const step = () => {
+          bbc.sound(0x11, 9, (Math.random() * 4) | 0, 2);
+          if (++k < 5) setTimeout(step, 95);
+        };
+        step();
+      }
+    },
+    portcullis: {
+      code: "ENVELOPE 3,1,-89,0,0,100,0,0,126,-8,-8,-8,126,100 : SOUND &10,-15,4,1 : SOUND &13,3,50,1 // Exact BBC Knight Lore $2C40+$2D5B",
+      run() { bbc.sound(0x10, -15, 4, 1); bbc.sound(0x13, 10, 50, 1); }
+    },
+    coin: {
+      code: "bbc.sound(0x11, 1, 145, 2); bbc.sound(0x01, 1, 165, 6); // Queued 2-note BBC MOS chime",
+      run() { bbc.sound(0x11, 1, 145, 2); bbc.sound(0x01, 1, 165, 6); }
+    },
+    periodic: {
+      code: "bbc.sound(0x11, 0, 89, 12); bbc.sound(0x10, -14, 3, 12); // Classic BBC bass via periodic noise",
+      run() { bbc.sound(0x11, 0, 89, 12); bbc.sound(0x10, -14, 3, 12); }
+    },
+  };
+
+  document.getElementById("sfxButtons").addEventListener("click", async (e) => {
+    const btn = e.target.closest("button[data-sfx]");
+    if (!btn) return;
+    await ensureStarted();
+    const p = SFX_PRESETS[btn.dataset.sfx];
+    if (p) {
+      p.run();
+      document.getElementById("sfxCode").textContent = p.code;
+    }
+  });
+
+  // -------------------------------------------------------------------------
+  // 2. Authentic BBC Micro Speech:
+  //    - Superior Software SPEECH! v1.03 ROM (David Hoskins, 1985)
+  //    - Citadel & Repton 2 exact 3-byte allophone loading speech
+  //    - Exile Sideways RAM exact 7812.5 Hz pulse-RLE speech samples
+  // -------------------------------------------------------------------------
+  const BBC_SPEECH_DATA = {"descs":[[0,0,10],[1,0,10],[2,0,10],[3,0,10],[4,0,8],[5,0,12],[6,0,8],[7,0,1],[8,0,1],[9,0,1],[10,0,6],[11,-1,0],[12,1,12],[13,2,0],[14,1,12],[15,1,12],[16,1,12],[17,0,6],[18,0,6],[19,0,6],[20,0,6],[21,-4,0],[22,1,12],[23,0,4],[24,0,8],[25,0,6],[26,0,10],[27,2,0],[28,1,12],[29,2,0],[30,2,0],[31,-2,0],[32,0,10],[33,2,0],[34,-3,0],[35,0,6],[36,-4,0],[37,0,8],[38,0,8],[32,0,10],[32,0,10]],"waveformsB64":"dP//BDD7z4iIeEWVzWpEhapoZXaIiIhoVYapilZlh6jLilaFuop4h4iIiGZVdohWVGVmVlVEVGZWVWVWVIZGRJbu/+1EEFLZ771YRWaGiHeouptIRFOny6toVWWHmYmIiKmZiHiYqZl4ZoeYiGhmdoiIeGdmZmZmZnZ3Zmdnh3dmlrj/y/uahXN4WLqdmYmIRGRYhqmqiIZYVHaHiJmaeIhnZoaImsqqqIiGdoiJiIlnZmVlZWZmZlZVVVVEd2grRHXq/6za7loyZVZVdrrNi4eZSCJTd2aXqquKZnZXRHWYiJiqu6uJh4hWdYiIiIhoVlVVVVVVZlZmVlVVRGVmVURUVVV2uf3//+7ezatoRSMyRERVdqm6u6uqmoloVUREVGVmh5ipqqqaqaqqmomIiIiIZlVVVVVFRFRVVUVERFRVZWZnh7ns///PiiQBMXXa/v/OilZEVGWImaqqu7uqiVdFVHWoy93dvJpoVlVlh6m7u5qIZlVVZoeYmZmIZ1ZVNUMH4aR5vej92s/b+5qraJZFVCVSRFRWZYd2mpiqmaqJqYmIaIZoZWeFd3mph6qqmqmYiIhnZlVVVVRVREVUNFVVdajb/u++i2hVVFRVVWaHmaqrqolmVVVVZXaHiJmZmZqZmZiIiGhnZ3d2ZmZmZmZmZmZmZmZmZmZmZmZmZlVVZmZ2mqa7y7ve7d3dvLy6mpl4aGZWVVVVVVVmZWZ2d4iIiJiZqqqqurqrqqqZiYhoZlVVRERERERERERURVVlMkM0Q0RVVWV2uaiau83d3e7t3dy7q5mJiGZWVUVEVFVVVWVmh4iImZmqqrqru6u7u6qaiYh4ZlZVREQ0MzM0Q1XX/79JM2doiandiyQilaqaiZlYNFSnu4poZmZll7qraFV2mImYiGhWdYiJaGZmZmZ2iGdWVXZndmZ3ZmZWZmeZmZl4d3dnZnd3d5iZmamqmZmZeHd3Z2Z3d3eYmZmpqomZmZmqmpmZiXd3d2Z2d3eHmZmZqpqZmYl3d3dmdnd3hoiYiIiImYmIiIiZiIiYmYiIiIiIiIiIiIiIeIiHd3eIiHeHiIh3ZmZmVlVVVWa4/v/OmolIJAEgVWZWVVUkAIiIaIZ4l4mIdnaIiZmIaFaHmamJZlZ2iIiJeHeIiJmIaFV1qZqJaFVmhqmaiFaGiIhodXeYqpiJWFVmuauKWGWWeHi5uHiJdmV4S4d1i7V2qKlEXUmLg5V4Gmx6wrRVe4WoeJiFh8SFhTu4R3iklGiHZnp6iWfIpoN7xcG0mIeziJmZqdq87c27zNz9//////////////////+MBAAAAAAAAAAAAAAQMkUTAAAAAAAAAAAAAAAAEBEQEREyVFV2dplYZYhIo6t2yUohhGlEx0pSqUhy7Yt4VSQy9M8Q+09UmGh0iFaFiVaHeHaYmZmJaHZnZZh4RFS4q2lVdohWZZhEVXa53P7/3s2rmohWRSMiQ1SGmKmqmpmZiYhWRURUVWZ2h4iYmZmpmaqqqpqJeGZmZmZWVVVVZmZmVlVVVVVVRbb/pftqhJVWc9lpuIxWZmdEpoqWqmhldkZ1mYipimd2Z2WXiMmaqalZZYlVmIhnZkZUZlWGVnZWVVZlRYdYdVWVVFyHqaitu72dn6uriouIiEZHRFVEVVRlVYeGl4iZmKmZmpiZmJqZmZiKiIh4aGZWVUVURFREVVRVREVkVEekWNUf14/Vj6WIhDSVNLZat2yJiYdVZ0SHWJmJmZmIhohliJiJq5u5iYZYZVVUVWdmiGaHVVZkRnVGhFl1iXRndmZnZneHd4mIiYmJqJmaqZq6mpqpiYmIeYd3Z2ZndnZnd3eIl4mZmaqpmqqpmpmJmYd4d2d3dmZnZneHd4mIiTr7mGyppVqJqFhnZ1VVZlZ2iHaGh1RVR1WFZWaIiqiqiZiJZ4iJmLqruryrqqp4h3hmhoiHmIh3eFZVVkRURUREpqq7y729q6q6momIiIhmZmZmZ4d4iIiIh3d3d3eIiIiZqqqqqpmZmYiIZmZVVVVVVVVVVVVVVVVlVlVVVVVFZmb3/55bdIhWVHXbvYhGdVhFZbfLimhWdlZUh7qreHdmZlaW2r2LVnVndnaYmohmZXdmVmaHZlVlZlZlZneIZ5Xb//9KAgBz+/+vSCNCdYiZmKqqaCUiU7jtvWkkMnWpq5qIiKmJZ2aHiYlpZ2ZmZlVmhnhmVVVVZmZmZmZmVkVn1/+ry6yJJlKHVoa6y4t2iEhEVXaJiLmriGdmZkV1mJmZmbqKh4h4d3aYiYeIeGZVZWZlZmZmVmVWVWVWZmZmi0OXO5NMVT90WVjIA8cmwxh3ejTJgqErgS12qDh4euBIpoNHO6U6hTuYZIlWuIiDZ4cndw1zXnLMcNhER1mYWHaHiJiZqqqqqpmJiIh3ZmZVRUG33L6ZubuKRUNUVSRCZXZWVGV3ZobL7c67uquZaGVmdoZ3h4iJiHiZmZmYmZq2dVpLmbVYW4mmlmiIpnhKi6WlSku3tHpMh8N4LEvFpDpbmZWISbe0aIqntXhMmqV4Woe1eFxrpnhap7NYLYnVZWZqZqeYZmpmp6ZnZmimamenmGZmp5qlhmZ3aKaaWWaJp4llaIamdmiGZqpoZmp2hnZ6ZqZqemaminZ6ipVqpomJiaiZmqmaupqaqYmJiHmHd2dmZ3Z2Z3d3iJeJmZmqqZqqqZqZiZmHeHdnd3ZmZ2Z3h3eJiImJiaiZmqmaupqIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiHiHmGiHaGhmZmdniYiIqZiIl5eoqZiaiYmGiIiXl4eIiGiGdoh4eFZ3qIiouaqZmpmKmpqJioloZ2dnh2ZmeYmamqmqqJiHhndmd2h4iZmqmqmZmJd3dmdnd3iIipqqmqiYh4d3dmdneHmZmpqpmaiYh3ZoeZmaqqqZqIiHfW/M2ciIhWRHa6q5mJeFZEZZiZmZmJVkVkh4iYmZloVWWGqburimhWZoeIiHhWVVVVZWZmVmZVVVZFZYeIZlVVmImqmaqJiWd3Znd2iJepqauZmYd4dmd2d5eJqZq5mZl4iGZ2ZoeIqZmqmZqIiHZnZneGiJiYiaqZqomJZ3dmd1WH9I+VjyNnhnX7ebgpU3ZmuJx4iEVlh5eqiYdWVXaImYpoZlV2q5i6WGVWdpmJiGhVZmaYiHdmVVZmZoZXh1YhMkREZIaqmne5/f/NusvLilVlp6qJmLnMq2hmiHhXVZe6q5qZqppoZoaYmdv9/9+riYhoVVV2iHhWZmZWNCIyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==","punct":" ,.?'!:/;-","pitchTbl":[1,2,4,6,8,10,13,16],"alloRules":[["dux","a5V2E81"],["ae","A71"],["aa","B91"],["aw","A9R61"],["r","D70"],["ux","E81"],["uw","E7R61"],["ao","F91"],["ee","G71"],["l","H70"],["m","J70"],["ah","K71"],["v","L50"],["/h","N41"],["t","O10"],["p","P10"],["n","I70"],["b","M10"],["k","Q10"],["w","R70"],["ay","S9U5T21"],["y","T70"],["ih","U71"],["ix","U51"],["j","a3V3a20"],["d","W10"],["nx","X70"],["oh","Y81"],["o","Z81"],["er","[91"],["sh","\\60"],["ow","Y9R51"],["oy","F9U4T21"],["ch","a6\\3a11"],["g","]10"],["s","^50"],["f","_51"],["z","`50"],["/","a91"],["th","b51"],["dh","c40"],["/u","d81"],["zh","e50"],["dr","a2V3D70"],["tr","a4\\3D70"],["ct","a2Q1a1O10"],["eh","f71"],["uh","g71"],["iy","B9U61"],["ai","C91"],["%","a10"],["j_","a4V30"],[" ","zz1"],[",","a9a20"],[".","i9a50"],["?","h9a50"]],"engRules":[["OUS_","/U5S"],["I#Y","IY#EE"],[" #ERE"," #EE5ER"],["GTH_","TH"],["NGER","NXGER"],["AGE_","AYJ"],["BBC","BEE5%%BEESEE"],["MICRO","MIY5KROW"],["O#U","OW5#"],["AUGH","AA5F"],["KN","N"],["#EY_","#EEY"],[" OUGHT","AO4T"],["XC","KS"],["YS","IH4S"],[" #OUGH_"," #AHF"],["ERY_","EH4REE"],["OUGH_","OH5W"],[" SCI"," SIY"],["CHN","KN"],["OGY","OJEE"],["IRO","IYRO"],["SUPERIOR","SUX4PEE5RIHAOR"],["CI","SIH"],["TCH","CH"],["GHOTI","FIH4SH"],["UE_","UW6"],[" YES_"," YEH5S"],["GUE_","G"],["URE_","UH5R"],["UY","IY5"],["OUGH","AH"],[" #IE"," #IY"],["OLE_","OW4L"],[" ABLE"," AY5BL"],["IY","IY"],["AIGH","AY"],["ABLE","AHB/UL"],["CHR","KR"],["ITLE","IYT/UL"],["A#I","AY5#"],["SHALL","SHAEL"],["ARE","AI5R"],["A_","AH"],["OE","OW5"],["ANGE_","AY4NJ"],["ANGE","AY4NJ/U"],["/U","/U"],[" GET"," GEHT"],["IED","AY5D"],["ALLY","AE4LEE"],["A#A","AY#"],["REAT","RAY5T"],["COME_","KAHM"],["OULD_","UH5D"],[" ANY"," EH4NEE"],["O#O","OW4#"],["O#A","OW4#"],["A#E","AY6#"],["I#E","IY5#"],["A#O","AY#"],["O#E","OW5#"],["U#E","IHUW5#"],["U#A","UXW#"],["TU#E","CHUW#"],[" U#E"," YUXW#"],["IE","EE"],["U#I","YUXW#"],["OOK","UH5K"],["COW","KAW"],["NGS_","NXZ"],["STION","S%CH/UN"],["GOO","GUH4"],["HOW","/HAW4"],["NOW","NAW"],["POW","PAW5"],["ERR","EH4R"],["DOW","DAW4"],["SES_","SIXZ"],["PROG","PROW4G"],["NGE","NJ"],["DO_","DUH4W"],["OU","AE4UX"],[" OUR"," AW5R"],["OUR","AO5R"],[" ONE"," WO4N"],["AU","AO5"],["OIC","OYS"],["O_","OW"],["AVI","AY4VIX"],["ES_","S"],["ULL","UH5L"],["UH","UH"],["FOOT","FUH4T"],["UL_","/UL"],["EFUL_","F/UL"],["EASE_","EEZ"],["DG","J"],["OA","OH5W"],["GEN","JEH5N"],["LE_","/UL"],["YPE","IY4P"],["TLE","TL"],["IGI","IX4JIH"],["WHO","/HUHW"],["NION","NIX/UN"],["WAS_","WOZ"],["ORE_","AO4R"],[" TO_"," TUX5"],["ALK","AORK"],[" BE_","BEE5"],["TIO","SHAH"],["YE_","IY"],["AR","AA5"],["AF","AA4F"],["AST","AA6ST"],["E_","%"],["GHO","GOH4W"],["AZY","AY5ZEE"],["WHA","WO5"],["WAT","WAO6T"],["ALL","AO4L"],[" OF_"," O5V"],["SS","S"],["FF","F"],["CE_","S"],["CE","SEH4"],["TIA","SHIX/U"],[" A_"," AY"],["MB_","M"],["A#Y","AIIX#EE"],["THE_","DH/U%"],[" ARE_"," AA5R"],["Y_","EE"],["SIO","ZH/U"],[" I_"," IY6"],["OW","OW"],["AW","AW"],["WH","W"],["T","T"],[" WOR"," WER5"],["WR","R"],["ISM","IX5Z/UM"],[" ME_"," MEE5"],["G","G"],["D","D"],["P","P"],["B","B"],["WOO","WUH"],[" GI"," JIY"],["YOU_","YUW"],["AI","AY4"],["IGH","IY4"],["IR","ER6"],["UAL","Y/UL"],["EW","IHUW"],["UR","ER5R"],[" MY_"," MIY"],["A","AE"],["I","IH"],["K","K"],["C","K"],["W","W"],["F","F"],["ZZ","Z"],["ORI","AORIX4"],["S","S"],["Z","Z"],["V","V"],["L","L"],["Y","Y"],["R","R"],["M","M"],["N","N"],["U","AH"],["O","O"],["J","J"],["H","/H"],["PH","F"],["EU","IHUH4"],["OO","UX"],["EE","EE6"],["MM","M"],["NN","N"],["AIR","AIR"],["ERE","AIR"],["ER","ER"],["OR","AOR"],["LL","L"],["CK","K"],["E","EH"],["TH","TH"],["TT","T"],["DH","DH"],["NG_","NX"],["NG","NXG"],["QU","KW"],["SH","SH"],["ZH","ZH"],["OH","OH"],["X","KS"],["CH","CH"],["PP","P"],["AY","AY"],[" IS_"," IX6Z"],[" SC"," S"],["OOR","AO5R"],["RR","R"],["OI","OY5"],["OY","OY"],[" AS_"," AEZ"],[" WITH_"," WIX5DH"],[" THAT_"," DHAET"],["HE_","/HEE6"],[" HAVE_"," /HAE5V"],[" BY"," BIY3"],[" THIS"," DHIXS"],[" WE_"," WEE5"],[" THEY_"," DHAY4"],[" HAS_"," /HAEZ"],[" THEIR_"," DHAI4R"],["DD","D"],[" THAN_"," DHAE6N"],["BB","B"],["GG","G"],[" ONLY_"," OW5NLEE"],[" PEO"," PEE4"],[" SHE_"," SHEE5"],["OTHER","AHDHER"],[" SAID_"," SAI6D"],["Q","K"],[" SOME"," SAH5M"],[" THEN_"," DHEH5N"],["AR_","AA5R"],[" MOST_"," MOW4ST"],["ARR","AE5R"],["URR","AHR"],["ORR","OR"],["PLY","PLIY"],["EY","AY"],["EA","EE5"],["SCR","SKR"],["0","ZIH5R4OW"],[":","."],[";","?"],["1","WO5N"],["2","TUH4W"],["3","THREE5"],["4","FAO5R"],["5","FIY5V"],["6","SIH6KS"],["7","SEH5V/UN"],["8","AY5T"],["9","NIY5N"],["-","/"],[" "," "],[",",","],[".","."],["?","?"],["'"," "],["!",","],["/",","]],"citadelPhrases":["  6^66g95E66P16G94D66U88F97D36  6","  6^66Z84_56O14R65C95D67  6","  6P16D55f56`56f94I76O16^56  6","  6^50U93O16K56W16K77H88  6"],"reptonPhrases":["  6^66g95E66P16G94D66U88F97D36  6","  6^66Z84_56O14R65C95D67  6","  6P16D55f56`56f94I76O16^56  6","  6D86f94P16O16Z87I58  6O16g86E47R48  6"," 66R66Z85a36\\20a45  6A94R57O16 66_50F96D47 66^50P10G44G95a56\\20 66","  6A93R57D56  6I56U65E75R56  6P10D56Y73R54]16D56A87J88  6","  6Q15K64J66U56X76  6^50E55E57I77  6"],"reptonPitches":[5,5,7,6,7,7,6],"reptonDelays":[1,16,8,16,16,16,16],"exileSamplesB64":["9avr6WvXD0G8xres9raOB6SoaTqVl4dLd5WlaoEVhYIyTmEkhdJOYRWElHxnhZR7Z4WUa2eFhVtoZ3ZLaGd0RRZod2Q1NHhllCU0ZCRkvnl0zXlzzHmDQmqJ02qJtWqntWm3tXm2tVMntrWnxrW2EuMPih/k/y+TQpOSgkJCQZIfQtEysjI/kTMxLyMTD1EkGQ/uCqHuApJBngKTEq4CmJ4CmYMdmJ4CqJ4CmJ4CqMyozajNqMzlzfPdD/4DD24GD44GD44GD44HD3IeBA9+CA9yHgUPbgkPrgUPrgUPrgUPrgUPngUPrgUPfgcPjgYPfgcPjgcPbgMPzg8PG/9f4SEhTyESMVFxoSEyUYMhMTISIWFRgSFyQSEiUQ8yEYEhMVFCDyEPInFhDxGhISExEWFR/x+RLxEyMTfxD6FCQTEl8Q8PEaIk8R8xkTQ/Fi/iRT90P2U/Ri/68+LRkTynp7WNp5iSIo4Cp5ajzgOXl5POAqeHoiKOAraXsROMErIUxOMRbtUhttMTPOjTDyMs6NIPMUzn4g8xTNfi4ZrntsN6xcS3eZeHhoyGlJWOAZOHdH4EhHdkdEt1dlZkS3V1ZmQ8dHZlVUt0dnNmK3RmcnNcZHZjcmt0ZmNibHN2Yu1kdXH8Y5RxIqxzIXOiImzBcrV7wYHSfR/MD4EPPA9zDxwPgg8cH34PIQ+MDyMh/g8hEQ8+Ag8UEf4BDybuAx9sMx8hIhESETETDyEh0SETERQSEiHSIsMhHg8SIcgbxyGbGse7KcfKKce7Kci7GsfSIi3SMg8+Ah9+AR9RMVEyH4FmH+EkHw8SH8EhFS8TT/cfDxMfwREUH2ExFyEfgSUPQg8xGhEPEg9LEuQhshshyM4BEcm+ASG6rgEhuM4CIbfXGCGBJ6k3IYEXtmcSeqZ3EYeodyF3pqemgSMRinl2q3alu3alu4ai+oaUEbx2o9yVEXW+loS+pqHdlw8hYSmhJuExITrRIv//r9J/UiJBkvESsTEPQWEhkoJBYWHiIaExRKFTQlEREWHiYjFRVA8ikUFSUTHBYTERIRERERExMRExETFBYiERESERQoFRISFDISExEhExYVFhQSFRQXKCUTFRQR9hsaEvEWEPcQ8R8XJhERIRE6EkD5EzIj2nl5QUITqnhqZ9pZaRERKupJaxEaEulIeDgoMYcRWEhlISVilSFISEg3cYYxNmZpN0K2IUVmZhQa4BYxERVBFkg5NFGWV0hA9RIR4CY5SEkUFhTgJjlISh7gNldJSBDxNMZXSUo5NFF3WDlKOUPnSEk6OTRRUUhJSEg5NEJBSElISTk0QVFJSTlJODRCmElJSTk0QplJSUg5NOlKOUk6M+0bOiD5EeAbLDorGzPQ/CH2gWDyLBH14PDxIfWBETP2UlP4U1P2RUHxIfcTePMkY=","AtIiM4FRQTMzITIzZEOBQjNSEREyQaFTIzMkIjJCczI0IzFCQmMzMyQhESJDRDUSJCESIUNDNBMzMyFDQzgzMyFDMzgkQiFDMzczQxFDM0U0MxJCRDQzQiFTMyUzMxFjMxUzMzEzNCMzM3M0IjMzVEQSM0NDRzNCMxQkQ2Q0IjQzNHM0REQSQzQiQzQhQzQiNDRzRGQ0dDRzQzFDRHNDg0ODNXNFY0RzRlQ2VERkRVRFVEVkNlRFVEVkRVRFVURkRWREZTVkRWRFVURkRVVEZEVVRGRFVURVRFVEZFRVRFVEVURVRFVEVURVRFY0VkNlQ2VEVURWNGVDZURlQ2ZDZjRmNGZDZkRlRGZDdkN2RGZEdkRmVGZUdVVmVXZGh0WGRqVYlxuVTK4BDx4BVL4CYrZheA81Zw9TD3MPJx9Gtx+UZfMfRo+F","Aj9RgjEmY4EhHzhhE3IiM2NzgnZGSjMTMhJERDMTNkNUMxMzEUNUMxJDU0U0YzU0NGMyEyQzYzUzMzEjNhMzMSJFITNjNlNTNUNERENTNENTRENTNERDRENEQ0RENENENERDRENENENTNERDQ1NENERDQ1Q0Q1NENFQ0Q1RDQ2NDRFNDRFQ0Q1RDRFRDQ1RDRFRDRFRDQzEzRDRjRDRkQ0NzRDRkNENVQ0RERDRDRDNENENERERURDJENEJDRDFURDRThWRFdUREQkREVEV1dFV1ZGtkVKQ0VVSVJFV2amV2eWZjNFdmYkRYZrVndrVnd7Vnd8VYduZWdjR2V5m4NnYlhleLlUiEFYdRGJQy1BI2jX4FecdHm5ZIqpZYnJJpqqdHuaZ3xPS46ceYybcPlg9i","AQ90DyIxQRIRItdBY0FHIRGxmqSctay1q7FBnJablquWqrWqppq2ireKppq3e6Eke7V81HvjiuOL5GzhnA8hETzxEj4PQT0PQR4BD24CDz4ED0EeAw9uAg9+Ag9+Ag9+Aw+OAw+OAw+OBA9+Bg9+Bg9+CQ8+DQ+eCg9ODgMPMzJOCA/+Cg/+DB8eDQ8PHg4CH34J","BBEPgiEPVg9mD2YPSA9GD2UPSA84D1cPOQ85DzcPSQ85DzkPOg86DysPOw8bD2pSIWcPhA+jkQ+iIg9IVWYnVHI6RmM6DztVflSbU6xTnUSdQxJiMxhC20QSUUMXVY1FdiZDEoQmQxJ1JkMSdRZTEXxEhDZGZRZWViVGa1VmJEMSZiNDIkwzIXtDm0MSa1ISa1ISa1ITW1ISZhRSE1tDEmtCImpDEmpSE2pDEmpDEmpWakMSalZqUhNqQxJqVmpDEmpSEmtDEmpSEmtGalISalMSalISalMSakMSalITakMSeVMSalITakMSalMSalITakMSa0MSa1ITWlIiakMTakMSa0MSekMTalITalIia0MTa0Iie0Iie0IidhRSE2YUUiJ2FFIja1EzZhVBM2YVYRN1JnN1FoNmFoNuc32CjIOMg42CjYN+YRN+kY4Bgo6CjgFhEo4BD04BDz4BcpMiGQ9OAQ8+AQ9OAg8+Ag9tD10PfA9tD4sPpw/xYg/SIQ==","AiEhkS9BQSEhMTEiElFBsRIiMjExEREhIjEiERISMjExMREhMUIRIiIhISExMSFBISIhMSGBIycREQ8yEhYbIcEzQZ4DEg8SI5MaE/IkMVEpE/IkEW4C8TMijg8zIzE+DzMjMT4BIfIjjgEh8iKeAg8zEp4ED0IiQT4CEg+xMxQcEiEPkREhQiEYFSEyERIPohIxEyESERIRFCFBEVEPEhIzM6EREREyMmEyITIRIRFRMZHhEWFhIZERIRFBQUJBERERQUERMVEhEUKRMREyMREhEREhQUERQkERIREhEREhQWEhI1IxEREyQSFiQREzIxERM0FRRBESE1FRISFBIRERETIxFRMRIREhEkMREhERERPRYSFiQSMyYVISExIyFUExUxFCETIzYkFjQUIVMRJREzGiERQUMREjMhFRkRIRESFhM0GxshEVMZEhERESEUETM0FBEZEREUFxEXGBEUEVETIREUJRYUERIRViEREzQxIRERFDgREVUjIRU0QyIjEiMkJREXEhJhETMWFDEXNRERFRQRERIRJBRUFBEiExYRFSIREhEWFxYhEhE1MSERGDFoISFGMhUREPIRExMzERUVQjMmGDUiERYVMiIRFxD1FBD3EScT8TUS+yUlNDYtNDREREcVIhQkJSpDJBYSExEhEhEjNCMSERQSEhEhEhEUERIRJSMxEhESIRIRERIUEhESEREREREhExERESMSERQiERERIhEREhESERESESISESERIREhERIRESIUExQxERESERcSERIRERITExEhESESFBIRFRIRExERExQkEUEhFh8RERERQWDxGBIREeEQ8hgTERERoPQbEeAQ/xHg8kjgIPJI4BDyWbDzSMDzSaDzaKDyd6DzdrDyd6sVh6okh6oxqJvYm9iq2KvJqsqbq6urq6yrrKusu6y8q8yszLvNu9283rzevNDxvNDyvMD1u8D1vMD2rMD4rMD3rcD3ruB8r+B7oPLgaqDz4FqQ9JOJhiuFiWVoWbllV0ngGGRWZ1SpqXzgSDJXx1PnFVVDbFPNU0VDRxNizEJMQycj4GsTcUpSK+B/sxtCNBUT4DIqsTDxMj3gMi+iL0IzFRPgIi8xviQjJCMx4BEg8iFRUi8jMjMyQeASIPEisSD0MkIkFOBSEPMS4PnT4JIQ8eAw+xoS4FERE/EREiEhI=","A0FClyMVExURpCFhMlHhaU4BkyKSMkIz0yFhLgaTIpMiQjLUzgaEIpMiQiORNCGOCIQikxNCIzKEIY4JhBODIlEzE4QTiB4xRBODE5IjgxR9GoeSI4MUgTQhQS4Gh5IUIoQSl44FgSQydCKTE4IjMU4FghUxhBODEzGSMjIuAoEkMnkhkyKCMyI+AYEmEpIUIpfDIy4BMUEhF6EZkSiRLgYhlBMxmdghngPTFBKhOdMUjgLiGdQTIuMhES4EDzMZ0UHxESMeBREPWhEP8jIRHgURD2EaIw/REh4IIQ+yGhEPgSUyHgEiDyIUFCEPwUITLgUhDygT0SFBQUEjIi4FIdERGBPCIxLDFBIeAiHTGBGhMhTpEi4CEdzHE8mOMZEoy8i+AsIVMYIWErcRcS4GgTUSMVEkE6EyIRGSHgYxQUQSQUIyQVEyQUIxQx4F0yJBQjQiMaJBngfSQRIhQzNBD/4ID2IkQSETIg+CPgYPYTIRMSYxD94HD9IpMQ/eBw+hIhI1Ig/OCQ+SIhE2EQ/+Bg+SJhYfHgYPihIiHx4HD40hHx4ID44CHy4JD74CH8FBIUIfchERb7IzgSEhEREiMiEREQ8RERKxIRQSMSE+AaEqmpqOA6ipphJxGxylEnmkmV4ElqaYaG4LaHiWhpU+A2loaHWUXgdpZoaVUkJETgFlpKVUlFUjPgFkpVERJFSUVF4GZKRUM0R1g04HVKVEQlNkpEUsVKVEQ0RUs0UrZKVTU0JkwycaZLRiU0JlDx4EZLRiYkJlDy4EVaRjU0Jk0U4DZKVTYkF0Dy4DZLRiYkJlo04DVaVTYVFlpD4CZLRjYUF1pD4CZKVTYUF1pD4CZLRTUkJlsz4DZKVTUVF1oz4DZKVEQkNko14DVLREM1NUQVNeA2SkQlNTVKROBFSkUkQ0YjNTTgVkIXJiNEOWYo4CZBNTMhFDQ6WSET4EVCJiM0QzQlMjUjMeBFFDYTNDM0NBQ6MuBFE0QVMyUkKkMZ4HlDJDMkMyoiOuCYQyQyNBQyKTMZ4GlCIxRCJBQ4MjMUI+AoQTkxOSMoMjjgORMzGTE+IjMUF+AdMTgxjDEzGOAtIUyBLIrSGSFBKRKNqBKCGRMxMxgxQSwxMigSkhwxPRJO4C0RfSFNkPIiIfWBE="]};
+
+  function decodeB64Bytes(b64) {
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  class SuperiorSpeechEngine {
+    constructor(data) {
+      this.descs = data.descs;
+      this.wf = decodeB64Bytes(data.waveformsB64);
+      this.punct = data.punct;
+      this.pitchTbl = data.pitchTbl;
+      this.alloRules = data.alloRules;
+      this.engRules = data.engRules;
+      this.singleLetterRule = Object.create(null);
+      for (let i = 0; i < data.engRules.length; i++) {
+        const pat = data.engRules[i][0];
+        if (pat.length === 1 && !this.singleLetterRule[pat]) {
+          this.singleLetterRule[pat] = data.engRules[i][1];
+        }
+      }
+      this.r60 = 0xec; this.r61 = 0x07; this.r62 = 0xcf;
+    }
+
+    resetRng() { this.r60 = 0xec; this.r61 = 0x07; this.r62 = 0xcf; }
+
+    nextRand() {
+      let a = ((this.r60 & 0x48) + 0x38) & 0xff;
+      let c = (a & 0x80) ? 1 : 0;
+      a = (a << 1) & 0xff;
+      c = (a & 0x80) ? 1 : 0;
+      a = (a << 1) & 0xff;
+      const n62 = ((this.r62 << 1) | c) & 0xff; c = (this.r62 >> 7) & 1;
+      const n61 = ((this.r61 << 1) | c) & 0xff; c = (this.r61 >> 7) & 1;
+      const n60 = ((this.r60 << 1) | c) & 0xff;
+      this.r62 = n62; this.r61 = n61; this.r60 = n60;
+      return this.r60;
+    }
+
+    textToPhonemes(text) {
+      const clean = String(text || "").toUpperCase();
+      const buf = " " + clean + "  ";
+      let pos = 0;
+      let rem = clean.length + 2;
+      let out = "";
+      while (rem > 0) {
+        let bestLen = 0, bestRep = null, bestU = false, bestEndH = false;
+        for (let r = 0; r < this.engRules.length; r++) {
+          const pat = this.engRules[r][0];
+          const rep = this.engRules[r][1];
+          let y = 0, cap = "", hasU = false, ok = true;
+          while (y < pat.length) {
+            const pc = pat[y];
+            const ic = pos + y < buf.length ? buf[pos + y] : " ";
+            if (pc === "#") {
+              const code = ic.charCodeAt(0);
+              if (ic !== " " && code >= 0x41 && code <= 0x5a) { cap = ic; y++; continue; }
+              if (ic !== "#") { ok = false; break; }
+              y++; continue;
+            }
+            if (pc === "_") {
+              hasU = true;
+              if (this.punct.indexOf(ic) !== -1) { y++; continue; }
+              ok = false; break;
+            }
+            if (pc !== ic) { ok = false; break; }
+            y++;
+          }
+          if (ok && y > bestLen) {
+            bestLen = y;
+            bestU = hasU;
+            let exp = "";
+            for (let j = 0; j < rep.length; j++) {
+              exp += rep[j] === "#" ? (this.singleLetterRule[cap] || "") : rep[j];
+            }
+            bestRep = exp;
+            bestEndH = rep.length > 0 && rep[rep.length - 1] === "#";
+          }
+        }
+        if (bestLen === 0 || bestRep === null) { pos++; rem--; continue; }
+        let adv = bestLen;
+        let emit = bestRep;
+        if (bestEndH) {
+          emit = emit.slice(0, -1);
+          adv = Math.max(1, adv - 2);
+        }
+        if (bestU) adv = Math.max(1, adv - 1);
+        out += emit;
+        pos += adv;
+        rem -= adv;
+      }
+      return out.length > 0 ? (" " + out.slice(1) + " ") : "  ";
+    }
+
+    phonemesToAllophones(phonemes) {
+      const buf = phonemes;
+      let pos = 0, rem = buf.length;
+      const allos = [], pitches = [];
+      let prevClass = 0;
+      while (rem > 0) {
+        let bestLen = 0, bestCodes = null, bestClass = 0, bestPitch = 0xff, bestPitchClass = 0;
+        for (let r = 0; r < this.alloRules.length; r++) {
+          const pat = this.alloRules[r][0];
+          const rep = this.alloRules[r][1];
+          let y = 0, ok = true;
+          while (y < pat.length) {
+            if (pos + y >= buf.length) { ok = false; break; }
+            const ic = String.fromCharCode(buf.charCodeAt(pos + y) | 0x20);
+            if (ic !== pat[y]) { ok = false; break; }
+            y++;
+          }
+          if (ok && y > bestLen) {
+            bestLen = y;
+            bestCodes = rep.slice(0, -1);
+            bestClass = rep.charCodeAt(rep.length - 1);
+            let pVal = 0xff, pCls = 0;
+            if (pos + y < buf.length) {
+              const nextC = buf.charCodeAt(pos + y) | 0x20;
+              if (nextC >= 0x30 && nextC < 0x39) {
+                bestLen = y + 1;
+                const dIdx = nextC - 0x31;
+                pVal = dIdx >= 0 ? this.pitchTbl[dIdx] : 0;
+                pCls = bestClass;
+              }
+            }
+            bestPitch = pVal;
+            bestPitchClass = pCls;
+          }
+        }
+        if (bestLen === 0 || !bestCodes) { pos++; rem--; continue; }
+        if (bestClass !== 0x30 && bestClass !== prevClass && bestPitch < 0x80) {
+          if (pitches.length > 0) pitches[pitches.length - 1] = [bestPitch, 0x30];
+        } else {
+          const lastC = buf.charCodeAt(pos + bestLen - 1) | 0x20;
+          if (lastC === 0x20 && pitches.length > 0) bestPitch = pitches[pitches.length - 1][0];
+        }
+        prevClass = bestClass;
+        for (let i = 0; i < bestCodes.length; i += 2) {
+          allos.push([bestCodes[i], bestCodes[i + 1]]);
+          pitches.push([bestPitch, i === 0 ? bestPitchClass : 0]);
+        }
+        pos += bestLen;
+        rem -= bestLen;
+      }
+      return { allos, pitches };
+    }
+
+    _appendAllophones(cyclesOut, bytesOut, startCyc, allos, pitches, basePitch, isLegacy3Byte) {
+      this.resetRng();
+      let cyc = startCyc;
+      const emit = (v) => { cyclesOut.push(cyc); bytesOut.push(v); };
+      const emitNibble = (v) => {
+        const att = (v & 0x0f) ^ 0x0f;
+        emit(0x90 | att);
+        cyc += 34;
+        emit(0xb0 | att);
+      };
+      const pauseY = (y) => { cyc += y * 2560; };
+
+      emit(0x81); cyc += 34; emit(0x00); cyc += 34;
+      emit(0xa1); cyc += 34; emit(0x00); cyc += 34;
+
+      let z65 = 0;
+      const legacyPitchTbl = [1, 2, 3, 4, 5, 6, 7, 8];
+
+      for (let idx = 0; idx < allos.length; idx++) {
+        const ch = allos[idx][0];
+        const durCh = allos[idx][1];
+        if (ch === "z" || ch === " ") { pauseY(0x0f); z65 = 0; continue; }
+        if (ch === "#") { z65 = 0; continue; }
+
+        const dIdx = ch.charCodeAt(0) - 0x41;
+        if (dIdx < 0 || dIdx >= this.descs.length) continue;
+        const desc = this.descs[dIdx];
+        const wfIdx = desc[0], flag = desc[1];
+        let z78 = desc[2];
+
+        const dDigit = durCh.charCodeAt(0) - 0x30;
+        let z72 = isLegacy3Byte
+          ? (dDigit === 1 ? 1 : dDigit * 2 + 2)
+          : (dDigit === 1 ? 7 : dDigit * 2 + 6);
+        let z87 = 0x20;
+        let z83, z84;
+
+        if (isLegacy3Byte) {
+          z83 = legacyPitchTbl[pitches[idx][0] - 1] ?? 6;
+          z84 = idx + 1 < pitches.length ? (legacyPitchTbl[pitches[idx + 1][0] - 1] ?? 6) : 6;
+        } else {
+          const p0 = pitches[idx][0], c0 = pitches[idx][1];
+          if (c0 === 0 || p0 === 0xff) {
+            z83 = 10;
+            z72 = (z72 - 6) & 0xff;
+          } else {
+            z83 = p0;
+            if (c0 === 0x30 || z72 === 6) z72 = (z72 - 6) & 0xff;
+          }
+          if (idx + 1 < pitches.length) {
+            const p1 = pitches[idx + 1][0], c1 = pitches[idx + 1][1];
+            z84 = (c1 === 0 || p1 === 0xff) ? 10 : p1;
+          } else {
+            z84 = 10;
+          }
+        }
+
+        let z7B = 0;
+        let voicedFricWf = -1;
+
+        if (flag < 0) {
+          const fType = (~flag) & 0xff;
+          this.nextRand();
+          z87 = 0x22;
+          voicedFricWf = [30, 29, 33, 27][fType] ?? 27;
+        } else if (flag === 2) {
+          let z8A = (z72 === 6) ? 0x0f : 1;
+          let loops = (z72 << 2) & 0xff;
+          const wfOff = wfIdx * 64;
+          while (loops > 0) {
+            let y = this.nextRand() & 0x3f;
+            for (let x = 0x10; x >= 0; x--) {
+              const b = this.wf[wfOff + y];
+              emitNibble(b & z8A); cyc += 140;
+              emitNibble((b >> 4) & z8A); cyc += 180;
+              y = (y + 1) & 0x3f;
+            }
+            if (z8A < 0x0f) z8A++;
+            loops--;
+          }
+          z65 = this._checkIntonation(allos, idx, isLegacy3Byte);
+          continue;
+        } else {
+          z7B = flag;
+          if (z7B !== 0) {
+            if (isLegacy3Byte) cyc += 89600;
+            else pauseY(0x19);
+          }
+        }
+
+        z83 = (z83 + basePitch + z65) & 0xff;
+        if (z83 === 0 || z83 >= 0x80) z83 = 1;
+        z84 = (z84 + basePitch + z65) & 0xff;
+        if (z84 === 0 || z84 >= 0x80) z84 = 1;
+
+        let nextWfIdx = this.descs[0x61 - 0x41][0];
+        const nextCh = idx + 1 < allos.length ? allos[idx + 1][0] : "z";
+        if (nextCh === "z" || nextCh === " ") {
+          if (z72 === 1) pauseY(isLegacy3Byte ? 0x1e : 0x3c);
+        } else {
+          const nIdx = nextCh.charCodeAt(0) - 0x41;
+          if (nIdx >= 0 && nIdx < this.descs.length) {
+            if (z78 !== 1) z78 = (this.descs[nIdx][2] + z78) >> 1;
+            if (voicedFricWf === -1 && this.descs[nIdx][1] === 0) {
+              nextWfIdx = this.descs[nIdx][0];
+            }
+          }
+        }
+
+        let z80 = 0x80;
+        if (wfIdx === nextWfIdx) z78 = z72;
+        let z77 = 0;
+        if ((z78 >> 1) === 0) {
+          z80 = 0xff;
+        } else {
+          let acc = z78 >> 1, x = 0;
+          do { acc = (acc + z78) & 0xff; x++; } while (acc < 0x80);
+          z77 = x;
+          if (z72 === 1) { z87 = 0x40; z80 = 0xff; z83 = 0x0c; }
+        }
+
+        let z85 = 0;
+        const wf1 = wfIdx * 64;
+        const wf2 = nextWfIdx * 64;
+        let remCycles = z72 || 256;
+
+        while (remCycles > 0) {
+          const z81 = z80 >> 2;
+          let y = 0;
+          if (z81 !== 0) {
+            while (true) {
+              const b = this.wf[wf1 + z85];
+              emitNibble(b & 0x0f); cyc += 112 + 5 * z83;
+              z85 = (z85 + 1) & 0x3f;
+              emitNibble(b >> 4); cyc += 124 + 5 * z83;
+              y++;
+              if (y === z87 || y === z81) break;
+            }
+          }
+          if (y < z87 && z87 !== 0x40) {
+            while (y < z87) {
+              const b = this.wf[wf2 + z85];
+              emitNibble(b & 0x0f); cyc += 112 + 5 * z84;
+              z85 = (z85 + 1) & 0x3f;
+              emitNibble(b >> 4); cyc += 124 + 5 * z84;
+              y++;
+            }
+          }
+          if (z80 !== 0xff && remCycles < z78) {
+            z80 = (z80 - z77) & 0xff;
+            if (z80 >= 0xc8) z80 = 0;
+          }
+          if (voicedFricWf !== -1) {
+            const fWf = this.descs[voicedFricWf][0] * 64;
+            for (let b3 = 0; b3 < 3; b3++) {
+              let fy = this.nextRand() & 0x3f;
+              for (let x = 9; x >= 0; x--) {
+                const b = this.wf[fWf + fy];
+                emitNibble(b & 0x0f); cyc += 132;
+                emitNibble(b >> 4); cyc += 154;
+                fy = (fy + 1) & 0x3f;
+              }
+            }
+          }
+          remCycles--;
+        }
+
+        z65 = this._checkIntonation(allos, idx, isLegacy3Byte);
+        if (z7B === 1) pauseY(0x19);
+      }
+
+      emit(0x9f); cyc += 34; emit(0xbf);
+      return cyc;
+    }
+
+    _checkIntonation(allos, idx, isLegacy) {
+      if (isLegacy) return 0;
+      for (let x = 0; x < 6; x++) {
+        const look = idx + 6 - x;
+        if (look < allos.length) {
+          const c = allos[look][0];
+          if (c === "i") return x;
+          if (c === "h") return (-x) & 0xff;
+        }
+      }
+      return 0;
+    }
+
+    speak(text, basePitch, rawPhonemes) {
+      const phonemes = rawPhonemes ? (" " + String(text || "").trim() + "  ") : this.textToPhonemes(text);
+      const compiled = this.phonemesToAllophones(phonemes);
+      const cycles = [], bytes = [];
+      const endCyc = this._appendAllophones(cycles, bytes, 0, compiled.allos, compiled.pitches, basePitch, false);
+      return {
+        phonemes: phonemes.trim(),
+        allophones: compiled.allos.length,
+        durationSec: endCyc / 2000000,
+        stream: { cycles: new Uint32Array(cycles), bytes: new Uint8Array(bytes) },
+      };
+    }
+
+    speakLegacySequence(items) {
+      const cycles = [], bytes = [];
+      let cyc = 0;
+      for (let k = 0; k < items.length; k++) {
+        const phraseStr = items[k].phrase;
+        const basePitch = items[k].pitch;
+        const allos = [], pitches = [];
+        for (let i = 0; i + 2 < phraseStr.length; i += 3) {
+          allos.push([phraseStr[i], phraseStr[i + 1]]);
+          pitches.push([phraseStr.charCodeAt(i + 2) - 0x30, 0x31]);
+        }
+        cyc = this._appendAllophones(cycles, bytes, cyc, allos, pitches, basePitch, true);
+        if (items[k].pauseMs) cyc += Math.round(items[k].pauseMs * 2000);
+      }
+      return {
+        durationSec: cyc / 2000000,
+        stream: { cycles: new Uint32Array(cycles), bytes: new Uint8Array(bytes) },
+      };
+    }
+  }
+
+  const superiorSpeech = new SuperiorSpeechEngine(BBC_SPEECH_DATA);
+  const EXILE_SAMPLES = BBC_SPEECH_DATA.exileSamplesB64.map(decodeB64Bytes);
+  let exileOwIdx = 0;
+
+  // Populate *PITCH A..Z selector (default H = 7, matching *SPEECH default)
+  const selRomPitch = document.getElementById("selRomPitch");
+  for (let i = 0; i < 26; i++) {
+    const ch = String.fromCharCode(65 + i);
+    const opt = document.createElement("option");
+    opt.value = String(i);
+    opt.textContent = ch + (i === 0 ? " (High)" : i === 7 ? " (Default)" : i === 25 ? " (Low)" : "");
+    if (i === 7) opt.selected = true;
+    selRomPitch.appendChild(opt);
+  }
+
+  function playClip(clipId) {
+    stopMusic();
+    bbc.silence();
+    const out = document.getElementById("speechCode");
+    if (clipId === "exile_welcome") {
+      const dur = bbc.playExilePulseSample(EXILE_SAMPLES[0]);
+      out.textContent = `Exile (Sideways RAM Sample 0, ${EXILE_SAMPLES[0].length}B, ${dur.toFixed(2)}s): "Welcome to the land of the Exile!" -> bbc.playExilePulseSample(EXILE_SAMPLES[0])`;
+    } else if (clipId === "exile_ow") {
+      const sIdx = 1 + (exileOwIdx % 4);
+      exileOwIdx = (exileOwIdx + 1) % 4;
+      const dur = bbc.playExilePulseSample(EXILE_SAMPLES[sIdx]);
+      out.textContent = `Exile (Sideways RAM Pain Sample ${sIdx}/4, ${EXILE_SAMPLES[sIdx].length}B, ${dur.toFixed(2)}s): "Ow!" -> bbc.playExilePulseSample(EXILE_SAMPLES[${sIdx}])`;
+    } else if (clipId === "exile_destroy") {
+      const dur = bbc.playExilePulseSample(EXILE_SAMPLES[5]);
+      out.textContent = `Exile (Sideways RAM Sample 5, ${EXILE_SAMPLES[5].length}B, ${dur.toFixed(2)}s): "Destroy!"`;
+    } else if (clipId === "exile_alien") {
+      const dur = bbc.playExilePulseSample(EXILE_SAMPLES[6]);
+      out.textContent = `Exile (Sideways RAM Sample 6, ${EXILE_SAMPLES[6].length}B, ${dur.toFixed(2)}s): "Alien, die!"`;
+    } else if (clipId === "repton2") {
+      const seq = [0, 1, 2, 3].map((i) => ({
+        phrase: BBC_SPEECH_DATA.reptonPhrases[i],
+        pitch: BBC_SPEECH_DATA.reptonPitches[i],
+        pauseMs: BBC_SPEECH_DATA.reptonDelays[i] * 20,
+      }));
+      const res = superiorSpeech.speakLegacySequence(seq);
+      bbc.playRegisterStream(res.stream);
+      out.textContent = `Repton 2 Loading Speech (DOLLAR_REPTON?, ${res.durationSec.toFixed(2)}s): "Superior Software presents... Repton Two!"`;
+    } else if (clipId === "repton2_ad") {
+      const seq = [4, 5, 6].map((i) => ({
+        phrase: BBC_SPEECH_DATA.reptonPhrases[i],
+        pitch: BBC_SPEECH_DATA.reptonPitches[i],
+        pauseMs: BBC_SPEECH_DATA.reptonDelays[i] * 20,
+      }));
+      const res = superiorSpeech.speakLegacySequence(seq);
+      bbc.playRegisterStream(res.stream);
+      out.textContent = `Repton 2 Speech! Promo (${res.durationSec.toFixed(2)}s): "Watch out for Speech! Our new program coming soon!"`;
+    } else if (clipId === "citadel") {
+      const p = BBC_SPEECH_DATA.citadelPhrases;
+      const seq = [
+        { phrase: p[3], pitch: 15, pauseMs: 10 },
+        { phrase: p[3], pitch: 7,  pauseMs: 10 },
+        { phrase: p[3], pitch: 3,  pauseMs: 10 },
+        { phrase: p[3], pitch: 1,  pauseMs: 10 },
+        { phrase: p[3], pitch: 0,  pauseMs: 160 },
+        { phrase: p[0], pitch: 7,  pauseMs: 80 },
+        { phrase: p[1], pitch: 7,  pauseMs: 80 },
+        { phrase: p[2], pitch: 7,  pauseMs: 80 },
+        { phrase: p[3], pitch: 7,  pauseMs: 0 },
+      ];
+      const res = superiorSpeech.speakLegacySequence(seq);
+      bbc.playRegisterStream(res.stream);
+      out.textContent = `Citadel Loading Speech (DEFPROCSP, ${res.durationSec.toFixed(2)}s): "Citadel" x5 rising (pitch 15->0) + "Superior Software presents Citadel!"`;
+    }
+  }
+
+  function speakFromRomInput() {
+    const text = document.getElementById("speechText").value;
+    if (!text.trim()) return;
+    stopMusic();
+    bbc.silence();
+    const pitch = parseInt(selRomPitch.value, 10);
+    const rawMode = document.getElementById("chkRawPhonemes").checked;
+    const res = superiorSpeech.speak(text, isNaN(pitch) ? 7 : pitch, rawMode);
+    bbc.playRegisterStream(res.stream);
+    const cmd = rawMode ? "*SPEAK" : "*SAY";
+    document.getElementById("speechCode").textContent =
+      `Superior SPEECH! v1.03 (${cmd}, *PITCH ${String.fromCharCode(65 + pitch)}, ${res.durationSec.toFixed(2)}s) -> Phonemes: "${res.phonemes}"`;
+  }
+
+  document.getElementById("speechButtons").addEventListener("click", async (e) => {
+    const btn = e.target.closest("button[data-clip]");
+    if (!btn) return;
+    await ensureStarted();
+    playClip(btn.dataset.clip);
+  });
+
+  document.getElementById("btnSpeakRom").addEventListener("click", async () => {
+    await ensureStarted();
+    speakFromRomInput();
+  });
+
+  document.getElementById("speechText").addEventListener("keydown", async (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      await ensureStarted();
+      speakFromRomInput();
+    }
+  });
+
+  document.querySelectorAll("button[data-say]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      document.getElementById("speechText").value = btn.dataset.say;
+      document.getElementById("chkRawPhonemes").checked = false;
+      await ensureStarted();
+      speakFromRomInput();
+    });
+  });
+
+  function playPcmThroughSelectedMode(pcm, sampleRate, label) {
+    const mode = document.getElementById("selSpeechMode").value;
+    bbc.stopSpeech();
+    if (mode === "3ch") {
+      bbc.playPCM(pcm, { sampleRate, use3Channels: true });
+      document.getElementById("speechCode").textContent =
+        `bbc.playPCM(${label}, { sampleRate: ${sampleRate}, use3Channels: true }); // 3-ch summed SN76489 DAC`;
+    } else if (mode === "packed2ch") {
+      const packed = new Uint8Array(Math.floor(pcm.length / 2));
+      for (let i = 0; i < packed.length; i++) {
+        const hi = BBCSound.linearToSnAttenuation(pcm[i * 2] * 0.5 + 0.5);
+        const lo = BBCSound.linearToSnAttenuation(pcm[i * 2 + 1] * 0.5 + 0.5);
+        packed[i] = (hi << 4) | lo;
+      }
+      bbc.playSpeech4Bit(packed, { sampleRate, channels: [0, 1], packed: true, msbFirst: true });
+      document.getElementById("speechCode").textContent =
+        `bbc.playSpeech4Bit(packedNibbles, { sampleRate: ${sampleRate}, channels: [0, 1], packed: true }); // ${packed.length} bytes`;
+    } else {
+      bbc.playPCM(pcm, { sampleRate, channel: 0 });
+      document.getElementById("speechCode").textContent =
+        `bbc.playPCM(${label}, { sampleRate: ${sampleRate}, channel: 0 }); // 1-ch 4-bit log SN76489 DAC`;
+    }
+  }
+
+  // Upload any audio file and audition through the real BBC SN76489 4-bit DAC!
+  document.getElementById("fileAudio").addEventListener("change", async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    await ensureStarted();
+    try {
+      const ab = await file.arrayBuffer();
+      const decoded = await bbc.ctx.decodeAudioData(ab);
+      const targetSr = parseInt(document.getElementById("selSpeechRate").value, 10) || 8000;
+      const maxSec = Math.min(decoded.duration, 10);
+      const outLen = Math.floor(maxSec * targetSr);
+      const ch0 = decoded.getChannelData(0);
+      const ratio = decoded.sampleRate / targetSr;
+      const down = new Float32Array(outLen);
+      let peak = 0.001;
+      for (let i = 0; i < outLen; i++) {
+        const s = ch0[Math.min(ch0.length - 1, Math.floor(i * ratio))];
+        down[i] = s;
+        if (Math.abs(s) > peak) peak = Math.abs(s);
+      }
+      for (let i = 0; i < outLen; i++) down[i] = (down[i] / peak) * 0.92;
+      playPcmThroughSelectedMode(down, targetSr, JSON.stringify(file.name));
+    } catch (err) {
+      document.getElementById("speechCode").textContent = "Could not decode audio file: " + err.message;
+    }
+  });
+
+  // -------------------------------------------------------------------------
+  // 3. 3-Channel Polyphonic Music Demos & Interactive Mini Synth
+  // -------------------------------------------------------------------------
+  const KNIGHT_LORE_FANFARE = [
+    [37, 25, 13, 2], [49, 37, 13, 2], [45, 33, 13, 2], [17, 29, 17, 2],
+    [37, 25, 13, 1], [29, 21, 13, 1], [17, 29, 17, 1], [29, 21, 13, 1],
+    [37, 49, 25, 5],
+  ];
+
+  const CASTLE_BAROQUE = [
+    [93, 69, 45], [0,  69, 0],  [105, 81, 0], [121, 93, 0],
+    [105, 81, 25],[0,  69, 0],  [93,  69, 0], [0,   57, 0],
+    [105, 81, 29],[0,  81, 0],  [121, 93, 0], [141, 105, 0],
+    [121, 93, 25],[0,  81, 0],  [117, 89, 0], [101, 77, 0],
+  ];
+
+  document.getElementById("btnTuneKnight").addEventListener("click", async () => {
+    await ensureStarted();
+    stopMusic();
+    let idx = 0;
+    function step() {
+      if (idx >= KNIGHT_LORE_FANFARE.length) { musicTimer = null; return; }
+      const [p1, p2, p3, units] = KNIGHT_LORE_FANFARE[idx++];
+      const dur20 = Math.max(2, units * 5);
+      bbc.sound(0x11, 1, p1 + 48, dur20);
+      bbc.sound(0x12, 2, p2 + 48, dur20);
+      bbc.sound(0x13, 3, p3 + 24, dur20 + 2);
+      if (units >= 2) bbc.sound(0x10, -7, 4, 1);
+      musicTimer = setTimeout(step, units * 260);
+    }
+    step();
+  });
+
+  document.getElementById("btnTuneCastle").addEventListener("click", async () => {
+    await ensureStarted();
+    stopMusic();
+    let idx = 0;
+    function step() {
+      const [p1, p2, p3] = CASTLE_BAROQUE[idx % CASTLE_BAROQUE.length];
+      idx++;
+      if (p1) bbc.sound(0x11, 1, p1, 3);
+      if (p2) bbc.sound(0x12, 2, p2, 3);
+      if (p3) bbc.sound(0x13, 3, p3, 8);
+      if ((idx & 3) === 1) bbc.sound(0x10, -6, 4, 1);
+      musicTimer = setTimeout(step, 210);
+    }
+    step();
+  });
+
+  document.getElementById("btnTuneStop").addEventListener("click", () => stopMusic());
+
+  const PIANO_NOTES = [
+    { name: "C4", key: "KeyA", pitch: 53, sharp: false },
+    { name: "C#", key: "KeyW", pitch: 57, sharp: true },
+    { name: "D4", key: "KeyS", pitch: 61, sharp: false },
+    { name: "D#", key: "KeyE", pitch: 65, sharp: true },
+    { name: "E4", key: "KeyD", pitch: 69, sharp: false },
+    { name: "F4", key: "KeyF", pitch: 73, sharp: false },
+    { name: "F#", key: "KeyT", pitch: 77, sharp: true },
+    { name: "G4", key: "KeyG", pitch: 81, sharp: false },
+    { name: "G#", key: "KeyY", pitch: 85, sharp: true },
+    { name: "A4", key: "KeyH", pitch: 89, sharp: false },
+    { name: "A#", key: "KeyU", pitch: 93, sharp: true },
+    { name: "B4", key: "KeyJ", pitch: 97, sharp: false },
+    { name: "C5", key: "KeyK", pitch: 101, sharp: false },
+  ];
+
+  async function playPianoNote(pitch) {
+    await ensureStarted();
+    const v = document.getElementById("selVoice").value;
+    if (v === "pluck") bbc.sound(0x11, 1, pitch, 8);
+    else if (v === "vibrato") bbc.sound(0x11, 2, pitch, 14);
+    else if (v === "organ") bbc.sound(0x11, -12, pitch, 10);
+    else {
+      // Classic BBC Micro periodic bass (Tone 2 clocks periodic noise)
+      bbc.sound(0x11, 0, Math.min(240, pitch + 48), 10);
+      bbc.sound(0x10, -14, 3, 10);
+    }
+  }
+
+  const pianoEl = document.getElementById("piano");
+  for (const n of PIANO_NOTES) {
+    const b = document.createElement("button");
+    b.textContent = n.name;
+    if (n.sharp) b.className = "sharp";
+    b.addEventListener("mousedown", () => playPianoNote(n.pitch));
+    pianoEl.appendChild(b);
+  }
+  window.addEventListener("keydown", (e) => {
+    if (e.repeat || e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+    const found = PIANO_NOTES.find((n) => n.key === e.code);
+    if (found) playPianoNote(found.pitch);
+  });
+
+  // -------------------------------------------------------------------------
+  // 4. Interactive BBC BASIC ENVELOPE Lab
+  // -------------------------------------------------------------------------
+  const ENV_PARAMS = [
+    ["T", 2, "Step (10ms)"],
+    ["PI1", 4, "Pitch Inc 1"],
+    ["PI2", -4, "Pitch Inc 2"],
+    ["PI3", 2, "Pitch Inc 3"],
+    ["PN1", 4, "Steps 1"],
+    ["PN2", 6, "Steps 2"],
+    ["PN3", 4, "Steps 3"],
+    ["AA", 55, "Attack"],
+    ["AD", -8, "Decay"],
+    ["AS", -2, "Sustain"],
+    ["AR", -20, "Release"],
+    ["ALA", 120, "Atk Target"],
+    ["ALD", 72, "Dec Target"],
+  ];
+
+  const envGrid = document.getElementById("envGrid");
+  const envInputs = {};
+  for (const [key, def, tip] of ENV_PARAMS) {
+    const div = document.createElement("div");
+    div.className = "env-field";
+    div.title = tip;
+    div.innerHTML = `<label>${key} <span style="opacity:.6">(${tip})</span></label><input type="number" value="${def}">`;
+    const inp = div.querySelector("input");
+    inp.addEventListener("input", updateEnvCode);
+    envInputs[key] = inp;
+    envGrid.appendChild(div);
+  }
+
+  function getEnvValues() {
+    return ENV_PARAMS.map(([k]) => parseInt(envInputs[k].value, 10) || 0);
+  }
+
+  function updateEnvCode() {
+    const vals = getEnvValues();
+    const ch = parseInt(document.getElementById("envCh").value, 10);
+    const pitch = parseInt(document.getElementById("envPitch").value, 10) || 72;
+    const dur = parseInt(document.getElementById("envDur").value, 10) || 12;
+    document.getElementById("envCode").textContent =
+      `bbc.defineEnvelope(16, ${vals.join(", ")});  bbc.sound(0x${ch.toString(16)}, 16, ${pitch}, ${dur});`;
+  }
+  document.getElementById("envCh").addEventListener("change", updateEnvCode);
+  document.getElementById("envPitch").addEventListener("input", updateEnvCode);
+  document.getElementById("envDur").addEventListener("input", updateEnvCode);
+  updateEnvCode();
+
+  document.getElementById("btnPlayEnv").addEventListener("click", async () => {
+    await ensureStarted();
+    const vals = getEnvValues();
+    const ch = parseInt(document.getElementById("envCh").value, 10);
+    const pitch = parseInt(document.getElementById("envPitch").value, 10) || 72;
+    const dur = parseInt(document.getElementById("envDur").value, 10) || 12;
+    bbc.defineEnvelope(16, ...vals);
+    bbc.sound(ch, 16, pitch, dur);
+  });
+
+  // -------------------------------------------------------------------------
+  // Output Stage, Channel Mixer & Live Oscilloscope
+  // -------------------------------------------------------------------------
+  document.getElementById("selOutput").addEventListener("change", (e) => {
+    bbc.setOutputMode(e.target.value);
+  });
+  document.getElementById("selBoard").addEventListener("change", (e) => {
+    bbc.setBoard(e.target.value);
+  });
+  document.getElementById("rngSpeaker").addEventListener("input", (e) => {
+    const v = parseInt(e.target.value, 10);
+    document.getElementById("lblSpeaker").textContent = v + "%";
+    bbc.setSpeakerAmount(v / 100);
+  });
+  document.getElementById("rngGain").addEventListener("input", (e) => {
+    const v = parseInt(e.target.value, 10) / 100;
+    document.getElementById("lblGain").textContent = v.toFixed(1) + "x";
+    bbc.setMasterGain(v);
+  });
+  document.getElementById("btnStop").addEventListener("click", () => {
+    stopMusic();
+    bbc.silence();
+  });
+
+  document.querySelectorAll("button[data-ch]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const ch = parseInt(btn.dataset.ch, 10);
+      mutedChannels[ch] = !mutedChannels[ch];
+      btn.classList.toggle("active", !mutedChannels[ch]);
+      bbc.setChannelMutes(mutedChannels);
+    });
+  });
+
+  // Oscilloscope draw loop
+  const scopeCanvas = document.getElementById("scope");
+  const sctx = scopeCanvas.getContext("2d");
+  const waveBuf = new Float32Array(2048);
+
+  function drawScope() {
+    const w = scopeCanvas.width;
+    const h = scopeCanvas.height;
+    sctx.fillStyle = "#070a0f";
+    sctx.fillRect(0, 0, w, h);
+
+    // Subtle center grid line
+    sctx.strokeStyle = "#1c2433";
+    sctx.lineWidth = 1;
+    sctx.beginPath();
+    sctx.moveTo(0, h / 2);
+    sctx.lineTo(w, h / 2);
+    sctx.stroke();
+
+    if (analyser) {
+      analyser.getFloatTimeDomainData(waveBuf);
+      // Rising-edge trigger for stable oscilloscope view
+      let trigger = 0;
+      for (let i = 1; i < 1024; i++) {
+        if (waveBuf[i - 1] <= 0 && waveBuf[i] > 0) { trigger = i; break; }
+      }
+      sctx.strokeStyle = "#38e4ff";
+      sctx.lineWidth = 1.75;
+      sctx.beginPath();
+      const span = 760;
+      for (let x = 0; x < w; x++) {
+        const s = waveBuf[trigger + Math.floor((x / w) * span)] || 0;
+        const y = h / 2 - s * (h * 0.44);
+        if (x === 0) sctx.moveTo(x, y);
+        else sctx.lineTo(x, y);
+      }
+      sctx.stroke();
+    }
+    requestAnimationFrame(drawScope);
+  }
+  drawScope();
+})();
+</script>
+</body>
+</html>
