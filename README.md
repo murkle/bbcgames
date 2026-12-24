@@ -15,7 +15,7 @@ Playable BBC Micro game conversions in JavaScript and a reusable, cycle-accurate
 | **BBC Sound & Speech Demo (Google J2Wasm)** | <https://murkle.github.io/bbcgames/demos/bbc-sound/wasm.html> |
 | **BBC Sound & Speech Demo (Pure JS)** | <https://murkle.github.io/bbcgames/demos/bbc-sound/> |
 
-All three games support clean **F11 fullscreen** (hides all surrounding page chrome and scales the game canvas to fill the screen cleanly).
+All three games support clean **F11 fullscreen** (and touch double-tap fullscreen), mobile touch controls, and plug-and-play **USB / Bluetooth gamepads & retro USB joysticks**.
 
 ## Repository Layout
 ```text
@@ -26,12 +26,12 @@ bbcgames/
 ├── index.html                    # Root launcher page
 ├── games/
 │   ├── knight-lore/
-│   │   └── index.html            # Knight Lore (J2Wasm audio + F11 fullscreen)
+│   │   └── index.html            # Knight Lore (J2Wasm audio + touch + USB gamepad + F11)
 │   ├── tetrapod/
-│   │   ├── index.html            # Acornsoft Tetrapod (9 fixes + MODE 7/1 + J2Wasm + F11)
+│   │   ├── index.html            # Acornsoft Tetrapod (9 fixes + MODE 7/1 + J2Wasm + gamepad + F11)
 │   │   └── README.md             # Bug-fix notes & link to 6502 disassembly
 │   └── galactic-firebird/
-│       ├── index.html            # Galactic Firebird V2 (MODE 7/2 + Pixel ML + J2Wasm + F11)
+│       ├── index.html            # Galactic Firebird V2 (MODE 7/2 + Pixel ML + J2Wasm + gamepad + F11)
 │       ├── GalacticFirebirdV2.asm # Reconstructed 6502 source (BBC 6502 Web Assembler v2.0+)
 │       └── README.md             # Source & port notes
 ├── demos/
@@ -41,6 +41,8 @@ bbcgames/
 │       ├── index.html            # Sound & Speech Demo (Pure JS)
 │       └── wasm.html             # Sound & Speech Demo (Google J2Wasm WasmGC)
 ├── lib/
+│   ├── bbc-input/
+│   │   └── bbc_gamepad.js        # Standalone USB/Bluetooth Gamepad & retro joystick helper
 │   ├── bbc-mode7/
 │   │   └── bbc_mode7.js          # Standalone SAA5050 MODE 7 Teletext renderer (from jsbeeb)
 │   ├── bbc-video/

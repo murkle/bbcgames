@@ -204,17 +204,22 @@
       <kbd>X</kbd>/<kbd>D</kbd>/<kbd>&rarr;</kbd> Right &nbsp;
       <kbd>Shift</kbd>/<kbd>W</kbd>/<kbd>&uarr;</kbd> Thrust &nbsp;
       <kbd>Enter</kbd>/<kbd>Space</kbd>/<kbd>Click</kbd> Fire &nbsp;
+      <kbd>Gamepad</kbd> &nbsp;
       <kbd>S</kbd>/<kbd>Q</kbd> Sound &nbsp;
       <kbd>P</kbd> Pause &nbsp;
       <kbd>Esc</kbd> Restart
     </div>
-    <div id="statusText">Wave 1 &middot; 44.4 Hz authentic tick</div>
+    <div>
+      <span id="padBadge" style="display:none;margin-right:8px;padding:1px 7px;border-radius:99px;border:1px solid #297a96;background:#102430;color:#7eeeff;font-size:11px;">Gamepad</span>
+      <span id="statusText">Wave 1 &middot; 44.4 Hz authentic tick</span>
+    </div>
   </div>
 </div>
 
 <script src="../../lib/bbc-sound/wasm/bbc_sound_wasm.js"></script>
 <script src="../../lib/bbc-video/bbc_video.js"></script>
 <script src="../../lib/bbc-mode7/bbc_mode7.js"></script>
+<script src="../../lib/bbc-input/bbc_gamepad.js"></script>
 <script>
 (() => {
 "use strict";
@@ -419,6 +424,7 @@ class TetrapodGame {
     // Input state
     this.keys = { left: false, right: false, thrust: false, fire: false };
     this.touchKeys = { left: false, right: false, thrust: false, fire: false };
+    this.padKeys = { left: false, right: false, thrust: false, fire: false };
     this.mouseFire = false;
 
     // 32-bit PRNG matching StepPRNG (&2301)
@@ -1013,10 +1019,10 @@ class TetrapodGame {
 
   // Exact ReadPlayerInput (&2023)
   readPlayerInput() {
-    const left = this.keys.left || this.touchKeys.left;
-    const right = this.keys.right || this.touchKeys.right;
-    const thrust = this.keys.thrust || this.touchKeys.thrust;
-    const fire = this.keys.fire || this.touchKeys.fire || this.mouseFire;
+    const left = this.keys.left || this.touchKeys.left || this.padKeys.left;
+    const right = this.keys.right || this.touchKeys.right || this.padKeys.right;
+    const thrust = this.keys.thrust || this.touchKeys.thrust || this.padKeys.thrust;
+    const fire = this.keys.fire || this.touchKeys.fire || this.padKeys.fire || this.mouseFire;
 
     // Original alternates Z/X poll on even/odd ticks (so rotation speed is 1/2 step per tick!)
     if ((this.frameTick & 1) === 0) {
@@ -1610,10 +1616,32 @@ for (const btn of document.querySelectorAll(".touch-btn")) {
   btn.addEventListener("pointerleave", up);
 }
 
+// USB / Bluetooth Gamepad support (works alongside keyboard, mouse & touch)
+const padBadge = document.getElementById("padBadge");
+const gamepad = new BBCGamepad.GamepadPoller({
+  onConnectionChange(connected, name) {
+    if (!padBadge) return;
+    padBadge.style.display = connected ? "inline-block" : "none";
+    padBadge.title = connected ? name : "";
+  },
+});
+
 // Main fixed-timestep loop locked to exact BBC Micro 22.528ms tick
 let lastTime = performance.now();
 let accum = 0;
 function loop(now) {
+  const gp = gamepad.poll();
+  game.padKeys.left = gp.left;
+  game.padKeys.right = gp.right;
+  game.padKeys.thrust = gp.up || gp.secondary;
+  game.padKeys.fire = gp.primary;
+  if (gp.justPressed.anyButton) sound.init();
+  if (game.mode === "title" || (game.mode === "hiscore" && game.hiEntryIdx === 8)) {
+    if (gp.justPressed.primary || gp.justPressed.start) game.startNewGame();
+  } else if (game.mode === "playing") {
+    if (gp.justPressed.start) btnPause.click();
+  }
+
   const dt = Math.min(100, now - lastTime);
   lastTime = now;
   accum += dt;

@@ -277,8 +277,9 @@
   </div>
 
   <div class="status-line">
-    <div id="ctrlHint"><b>Arrows</b> Turn/Walk &middot; <b>Q/A</b> NW/SE &middot; <b>P/L</b> NE/SW &middot; <b>Space</b> Jump &middot; <b>E/Enter</b> Pick/Drop &middot; <b>Esc</b> Pause</div>
+    <div id="ctrlHint"><b>Arrows</b> Turn/Walk &middot; <b>Q/A</b> NW/SE &middot; <b>P/L</b> NE/SW &middot; <b>Space</b> Jump &middot; <b>E/Enter</b> Pick/Drop &middot; <b>Esc</b> Pause &middot; <b>Gamepad</b></div>
     <div>
+      <span class="pill" id="statPad" style="display:none;color:#7eeeff;border-color:#297a96;">Gamepad</span>
       <span class="pill" id="statRoom">MENU</span>
       <span class="pill" id="statInfo">Fixed 16Hz · BBC SN76489</span>
     </div>
@@ -456,6 +457,7 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
 </script>
 <script src="../../lib/bbc-sound/wasm/bbc_sound_wasm.js"></script>
 <script src="../../lib/bbc-video/bbc_video.js"></script>
+<script src="../../lib/bbc-input/bbc_gamepad.js"></script>
 <script>
 /* ============================================================================
  * KNIGHT LORE — Authentic ZX Spectrum Filmation Engine Conversion (JS)
@@ -1558,8 +1560,9 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
       this.colorCycleLeft = 0;
       this.colorCycleCharmType = 0;
 
-      // Input state (live keys)
+      // Input state (live keys & USB gamepad)
       this.keys = new Set();
+      this.padState = null;
 
       this.enterMenu();
     }
@@ -2126,6 +2129,23 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
       // 3) Shared actions
       if (k.has("Space") || k.has("KeyZ") || k.has("ShiftLeft") || k.has("ShiftRight")) c |= 8; // Jump
       if (k.has("KeyE") || k.has("KeyX") || k.has("Enter") || k.has("Digit1")) c |= 16;          // Pick/Drop
+
+      // 4) USB / Bluetooth Gamepad (active simultaneously with keyboard & touch)
+      const gp = this.padState;
+      if (gp && gp.connected) {
+        if (gp.left && gp.up)         c |= 64;   // Diagonal NW
+        else if (gp.right && gp.up)   c |= 256;  // Diagonal NE
+        else if (gp.left && gp.down)  c |= 512;  // Diagonal SW
+        else if (gp.right && gp.down) c |= 128;  // Diagonal SE
+        else {
+          if (gp.left)  c |= 1;  // Turn Left
+          if (gp.right) c |= 2;  // Turn Right
+          if (gp.up)    c |= 4;  // Walk Forward
+          if (gp.down)  c |= 16; // Pick/Drop (handy for 1-button retro USB joysticks)
+        }
+        if (gp.primary)   c |= 8;   // Jump (A/Cross/Fire/RB/RT)
+        if (gp.secondary) c |= 16;  // Pick/Drop (B/Circle/LB/LT)
+      }
 
       return c;
     }
@@ -3721,12 +3741,35 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
     btn.addEventListener("pointercancel", release);
   }
 
+  // USB / Bluetooth Gamepad support (works alongside keyboard & touch)
+  const statPad = document.getElementById("statPad");
+  const gamepad = new BBCGamepad.GamepadPoller({
+    onConnectionChange(connected, name) {
+      if (!statPad) return;
+      statPad.style.display = connected ? "inline-block" : "none";
+      statPad.title = connected ? name : "";
+    },
+  });
+
   // Constant fixed-timestep 16 Hz simulation loop (62.5 ms/tick)
   const TICK_MS = 62.5;
   let lastTs = performance.now();
   let accum = 0;
 
   function loop(ts) {
+    const gp = gamepad.poll();
+    game.padState = gp;
+    if (gp.justPressed.anyButton) game.audio.unlock();
+    if (game.state === "menu") {
+      if (gp.justPressed.primary || gp.justPressed.start) game.startNewGame();
+    } else if (game.state === "complete") {
+      if (gp.justPressed.primary || gp.justPressed.start) game.showGameOverSummary();
+    } else if (game.state === "gameover") {
+      if (gp.justPressed.primary || gp.justPressed.start) game.enterMenu();
+    } else if (game.state === "playing" || game.state === "paused") {
+      if (gp.justPressed.start) game.togglePause();
+    }
+
     const dt = Math.min(250, ts - lastTs);
     lastTs = ts;
     accum += dt;

@@ -263,6 +263,7 @@
     <div class="brand">
       <span>GALACTIC FIREBIRD V2</span>
       <span class="badge">BBC MICRO MODE 2</span>
+      <span class="badge" id="padBadge" style="display:none;color:#66e0ff;border-color:#297a96;background:#0d2029;">GAMEPAD</span>
     </div>
     <div class="controls">
       <button class="btn active" id="btnSound" title="Toggle BBC Micro SN76489 audio (M)">Sound: ON</button>
@@ -312,6 +313,8 @@
       &nbsp;&middot;&nbsp;
       Fire: <span class="kbd">RETURN</span> (or <span class="kbd">SPACE</span>)
       &nbsp;&middot;&nbsp;
+      <span class="kbd">Gamepad</span>
+      &nbsp;&middot;&nbsp;
       <span class="kbd">A</span> AI Pilot &nbsp;<span class="kbd">V</span> Vision &nbsp;<span class="kbd">P</span> Pause &nbsp;<span class="kbd">M</span> Mute
     </div>
     <div id="statusText">Mike Chalk / Kansas City Systems (C) 1983 &mdash; Bug-Fixed JS Port</div>
@@ -321,6 +324,7 @@
 <script src="../../lib/bbc-sound/wasm/bbc_sound_wasm.js"></script>
 <script src="../../lib/bbc-video/bbc_video.js"></script>
 <script src="../../lib/bbc-mode7/bbc_mode7.js"></script>
+<script src="../../lib/bbc-input/bbc_gamepad.js"></script>
 <script>
 (() => {
 "use strict";
@@ -542,6 +546,7 @@ class GalacticFirebirdGame {
 
     this.keys = { left: false, right: false, fire: false };
     this.touch = { left: false, right: false, fire: false };
+    this.pad = { left: false, right: false, fire: false };
 
     this.highScores = this.loadHighScores();
     this.lastScore = 0;
@@ -656,18 +661,6 @@ class GalacticFirebirdGame {
     this.lvMegonMax     = p[7];
     this.waveCountdown  = 0x70;
     this.spawningEnabled = false;
-  }
-
-  pollGamepad() {
-    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-    let left = false, right = false, fire = false;
-    for (const gp of pads) {
-      if (!gp) continue;
-      if (gp.axes[0] < -0.35 || gp.buttons[14]?.pressed) left = true;
-      if (gp.axes[0] > 0.35 || gp.buttons[15]?.pressed) right = true;
-      if (gp.buttons[0]?.pressed || gp.buttons[1]?.pressed || gp.buttons[2]?.pressed) fire = true;
-    }
-    return { left, right, fire };
   }
 
   stepPlayingFrame() {
@@ -1062,10 +1055,9 @@ class GalacticFirebirdGame {
   }
 
   updatePlayerAndLasers() {
-    const gp = this.pollGamepad();
-    const goLeft  = this.keys.left  || this.touch.left  || gp.left;
-    const goRight = this.keys.right || this.touch.right || gp.right;
-    const goFire  = this.keys.fire  || this.touch.fire  || gp.fire;
+    const goLeft  = this.keys.left  || this.touch.left  || this.pad.left;
+    const goRight = this.keys.right || this.touch.right || this.pad.right;
+    const goFire  = this.keys.fire  || this.touch.fire  || this.pad.fire;
 
     if (goLeft && this.playerX > 0) this.playerX--;
     if (goRight && this.playerX < 0x96) this.playerX++;
@@ -1784,11 +1776,40 @@ function renderVisionHud() {
   visionShipEl.textContent = `X:${String(aiRetina.shipCol).padStart(2, "0")}/39`;
 }
 
+// USB / Bluetooth Gamepad support (works alongside keyboard & touch)
+const padBadge = document.getElementById("padBadge");
+const gamepad = new BBCGamepad.GamepadPoller({
+  onConnectionChange(connected, name) {
+    if (!padBadge) return;
+    padBadge.style.display = connected ? "inline-block" : "none";
+    padBadge.title = connected ? name : "";
+  },
+});
+
 const STEP_MS = 1000 / 30;
 let lastTs = performance.now();
 let accum = 0;
 
 function loop(now) {
+  const gp = gamepad.poll();
+  game.pad.left = !aiEnabled && gp.left;
+  game.pad.right = !aiEnabled && gp.right;
+  game.pad.fire = !aiEnabled && (gp.primary || gp.secondary);
+  if (gp.justPressed.anyButton) game.sound.ensureCtx();
+  if (game.mode === "TITLE" || game.mode === "HIGHSCORES") {
+    if (gp.justPressed.primary || gp.justPressed.start) {
+      game.startNewGame();
+      btnPause.classList.remove("active");
+      btnPause.textContent = "Pause";
+    }
+  } else if (game.mode === "INSTRUCTIONS_1") {
+    if (gp.justPressed.primary || gp.justPressed.secondary || gp.justPressed.start) {
+      game.mode = "TITLE";
+    }
+  } else if (game.mode === "PLAYING") {
+    if (gp.justPressed.start) btnPause.click();
+  }
+
   const dt = Math.min(100, now - lastTs);
   lastTs = now;
   accum += dt;
