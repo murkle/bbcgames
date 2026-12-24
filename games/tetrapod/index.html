@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <title>Acornsoft Tetrapod (BBC Micro, 1984) — JavaScript Port</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230c0e13'/%3E%3Crect x='2' y='4' width='2.5' height='8' rx='1' fill='%23ff5566'/%3E%3Crect x='5.5' y='4' width='2.5' height='8' rx='1' fill='%23ffb833'/%3E%3Crect x='9' y='4' width='2.5' height='8' rx='1' fill='%2344e58a'/%3E%3Crect x='12.5' y='4' width='2.5' height='8' rx='1' fill='%2338e4ff'/%3E%3C/svg%3E">
 <style>
@@ -10,10 +10,13 @@
   html, body {
     margin: 0;
     padding: 0;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
     background: #0b0d10;
     color: #e4e7ec;
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-    min-height: 100vh;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -24,20 +27,24 @@
   .wrap {
     width: 100%;
     max-width: 780px;
-    padding: 12px 14px 16px;
+    height: 100vh;
+    height: 100dvh;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
+    overflow: hidden;
   }
   .topbar {
+    flex: 0 0 auto;
     width: 100%;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    padding: 8px 12px;
+    gap: 6px 8px;
+    padding: 7px 10px;
     background: #141820;
     border: 1px solid #262d3a;
     border-radius: 8px;
@@ -61,7 +68,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
   }
   button {
     appearance: none;
@@ -69,7 +76,7 @@
     color: #e4e7ec;
     border: 1px solid #333d4f;
     border-radius: 5px;
-    padding: 5px 10px;
+    padding: 5px 9px;
     font: inherit;
     font-size: 12px;
     cursor: pointer;
@@ -79,24 +86,35 @@
   button:active { background: #171c26; }
   button.active { background: #1d3a28; border-color: #2f7d4d; color: #b8f5cd; }
 
+  .stage-slot {
+    flex: 1 1 0;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    container-type: size;
+    overflow: hidden;
+  }
   .bezel {
     position: relative;
-    width: 100%;
-    max-width: 720px;
+    width: min(100cqw, calc(100cqh * 5 / 4), 720px);
+    height: min(100cqh, calc(100cqw * 4 / 5), 576px);
     background: #000;
-    border: 10px solid #181c24;
+    border: 8px solid #181c24;
     border-radius: 10px;
     box-shadow: 0 18px 42px rgba(0, 0, 0, 0.7), inset 0 0 0 1px #2b3240;
     overflow: hidden;
-    aspect-ratio: 4 / 3;
   }
   canvas {
     display: block;
     width: 100%;
     height: 100%;
+    object-fit: contain;
     image-rendering: pixelated;
     image-rendering: crisp-edges;
     background: #000;
+    touch-action: manipulation;
   }
   .scanlines {
     pointer-events: none;
@@ -115,6 +133,7 @@
   .bezel.crt .scanlines { opacity: 1; }
 
   .footer {
+    flex: 0 0 auto;
     width: 100%;
     max-width: 720px;
     display: flex;
@@ -135,6 +154,7 @@
     font-size: 11px;
   }
   .touchbar {
+    flex: 0 0 auto;
     display: none;
     width: 100%;
     max-width: 720px;
@@ -143,14 +163,20 @@
   }
   .touch-group { display: flex; gap: 8px; }
   .touch-btn {
-    min-width: 58px;
+    min-width: 62px;
     min-height: 46px;
     font-size: 13px;
     font-weight: 600;
     touch-action: none;
   }
-  @media (hover: none) and (pointer: coarse) {
+  @media (pointer: coarse) {
     .touchbar { display: flex; }
+    .footer .keys { display: none; }
+    .wrap { padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); gap: 6px; }
+    .topbar { padding: 5px 8px; }
+    .brand span { display: none; }
+    .bezel { border-width: 4px; border-radius: 6px; }
+    .controls button, .controls a { font-size: 11px; padding: 4px 7px; }
   }
 </style>
 </head>
@@ -166,17 +192,19 @@
       <button id="btnPause" title="Pause / Resume (P)">Pause</button>
       <button id="btnCrt" title="Toggle subtle CRT scanlines">CRT: Off</button>
       <button id="btnRestart" title="Restart (Escape)">Restart</button>
-      <button id="btnFullscreen" title="Fullscreen mode (F11)">Fullscreen (F11)</button>
+      <button id="btnFullscreen" title="Fullscreen mode (F11 / Double-tap)">Fullscreen (F11)</button>
       <a href="../../" style="color:#8b95a7;text-decoration:none;font-size:12px;padding:4px 9px;border:1px solid #2b3242;border-radius:6px;background:#191f2a;">&larr; All Games</a>
     </div>
   </div>
 
-  <div class="bezel" id="bezel">
-    <canvas id="screen" width="320" height="256" tabindex="0"></canvas>
-    <div class="scanlines"></div>
+  <div class="stage-slot">
+    <div class="bezel" id="bezel">
+      <canvas id="screen" width="320" height="256" tabindex="0"></canvas>
+      <div class="scanlines"></div>
+    </div>
   </div>
 
-  <div class="touchbar" aria-label="Touch controls">
+  <div class="touchbar" id="touchbar" aria-label="Touch controls">
     <div class="touch-group">
       <button class="touch-btn" data-key="left">&larr;</button>
       <button class="touch-btn" data-key="right">&rarr;</button>
@@ -1441,7 +1469,13 @@ const btnFullscreen = document.getElementById("btnFullscreen");
 
 const sound = new BbcSoundChip();
 const game = new TetrapodGame(canvas, sound);
-BBCVideo.attachFullscreen({ stage: bezel, canvas, button: btnFullscreen, aspectRatio: "5 / 4" });
+BBCVideo.attachFullscreen({
+  stage: bezel,
+  canvas,
+  button: btnFullscreen,
+  touchBar: document.getElementById("touchbar"),
+  aspectRatio: "5 / 4",
+});
 
 function syncSoundBtn() {
   btnSound.textContent = sound.enabled ? "Sound: On" : "Sound: Off";

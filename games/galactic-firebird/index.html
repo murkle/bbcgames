@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Galactic Firebird V2 — BBC Micro (1983)</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230c0e13'/%3E%3Crect x='2' y='4' width='2.5' height='8' rx='1' fill='%23ff5566'/%3E%3Crect x='5.5' y='4' width='2.5' height='8' rx='1' fill='%23ffb833'/%3E%3Crect x='9' y='4' width='2.5' height='8' rx='1' fill='%2344e58a'/%3E%3Crect x='12.5' y='4' width='2.5' height='8' rx='1' fill='%2338e4ff'/%3E%3C/svg%3E">
 <style>
@@ -26,8 +26,10 @@
     justify-content: center;
     width: 100vw;
     height: 100vh;
-    padding: 10px;
-    gap: 8px;
+    height: 100dvh;
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+    gap: 6px;
+    overflow: hidden;
   }
   .topbar {
     width: min(92vw, calc((100vh - 96px) * 1.25), 820px);
@@ -76,10 +78,21 @@
   button.btn:hover { background: #1e2538; border-color: #4a5b82; }
   button.btn.active { background: #1e3152; border-color: #4f86e8; color: #fff; }
 
+  .stage-slot {
+    flex: 1 1 0;
+    min-height: 0;
+    width: 100%;
+    max-width: 820px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    container-type: size;
+    overflow: hidden;
+  }
   .bezel {
     position: relative;
-    width: min(92vw, calc((100vh - 110px) * 1.25), 820px);
-    aspect-ratio: 5 / 4;
+    width: min(100cqw, calc(100cqh * 5 / 4), 820px);
+    height: min(100cqh, calc(100cqw * 4 / 5), 656px);
     background: #000;
     border: 2px solid #232a3a;
     border-radius: 8px;
@@ -209,9 +222,9 @@
     border-color: #ff6b78;
   }
   @media (pointer: coarse), (max-width: 640px) {
-    .touch-bar { display: flex; }
-    .bezel { width: min(96vw, calc((100vh - 165px) * 1.25)); }
-    .topbar, .footer { width: min(96vw, 820px); }
+    .touch-bar { display: flex; flex: 0 0 auto; }
+    .topbar, .footer { flex: 0 0 auto; width: min(96vw, 820px); }
+    .footer > div:first-child { display: none; }
   }
 
   button.btn.ai-on { background: #103824; border-color: #2ecc71; color: #a8ffcb; }
@@ -277,6 +290,7 @@
     </div>
   </div>
 
+  <div class="stage-slot">
   <div class="bezel scanlines" id="bezel">
     <canvas id="screen" width="320" height="256"></canvas>
     <div class="vision-hud" id="visionHud">
@@ -294,6 +308,8 @@
         </div>
       </div>
     </div>
+  </div>
+
   </div>
 
   <div class="touch-bar" id="touchBar">
@@ -1407,7 +1423,7 @@ const btnSaveName = document.getElementById("btnSaveName");
 const statusText = document.getElementById("statusText");
 
 const game = new GalacticFirebirdGame(canvas);
-BBCVideo.attachFullscreen({ stage: bezel, canvas, button: btnFullscreen, aspectRatio: "5 / 4" });
+BBCVideo.attachFullscreen({ stage: bezel, canvas, button: btnFullscreen, touchBar: document.getElementById("touchBar"), aspectRatio: "5 / 4" });
 
 function openNameOverlay(score) {
   finalScoreLabel.textContent = `SCORE: ${score}`;
