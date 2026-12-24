@@ -143,11 +143,11 @@
     <section class="card">
       <h2>
         1. MODE 7 (SAA5050 Teletext)
-        <span class="sub" id="m7Info">40&times;25 &middot; 480&times;500 rounded ROM</span>
+        <span class="sub" id="m7Info">40&times;25 &middot; 640&times;500 rounded ROM</span>
       </h2>
 
       <div class="screen-box" id="m7Stage">
-        <canvas id="m7Canvas" class="bbc-screen" width="480" height="500"></canvas>
+        <canvas id="m7Canvas" class="bbc-screen" width="640" height="500"></canvas>
       </div>
 
       <div class="row" id="m7Presets">
@@ -162,9 +162,9 @@
       <div class="meta">Live Teletext Editor — use tags like <b>[YELLOW]</b>, <b>[RED]</b>, <b>[CYAN]</b>, <b>[NEWBG]</b>, <b>[BLKBG]</b>, <b>[DBL]</b>, <b>[FLASH]</b>, <b>[CONCEAL]</b>:</div>
       <textarea id="m7Editor" spellcheck="false">[BLUE][NEWBG][DBL][YELLOW]    LIVE MODE 7 TELETEXT EDITOR
 [WHITE]Type any text with SAA5050 tags!
-[CYAN][FLASH]Authentic 12x20 diagonal smoothing!
+[CYAN][FLASH]Authentic 16x20 diagonal smoothing!
 [RED][NEWBG][WHITE] New Background [BLKBG][GREEN] & Back to Black
-[YELLOW]Quiz: 6502 clock? [CONCEAL][GREEN]2.0 MHz!</textarea>
+[YELLOW]Quiz: 6502 clock? [GREEN][CONCEAL]2.0 MHz!</textarea>
       <div class="row">
         <button id="btnRenderCustom" class="amber">Render Custom Page</button>
         <span class="meta">Extracted from <code>jsbeeb</code> <code>teletext.js</code> &amp; <code>teletext_data.js</code></span>
@@ -248,7 +248,7 @@
     m7.vdu(C.ALPHA_WHITE); m7.print("Which chip generates MODE 7?");
     m7.tab(0, 18);
     m7.vdu(C.ALPHA_YELLOW); m7.print("Answer: ");
-    m7.vdu(C.CONCEAL, C.ALPHA_GREEN); m7.print("Mullard SAA5050!");
+    m7.vdu(C.ALPHA_GREEN, C.CONCEAL); m7.print("Mullard SAA5050!");
 
     m7.tab(0, 21);
     m7.vdu(C.ALPHA_RED, C.NEW_BG, C.ALPHA_WHITE, C.FLASH);
@@ -335,7 +335,7 @@
     m7.vdu(C.ALPHA_YELLOW, C.NEW_BG, C.ALPHA_BLUE); m7.print(" BLUE ON YELLOW ");
     m7.vdu(C.BLACK_BG);
     m7.tab(0, 20);
-    m7.vdu(C.ALPHA_WHITE); m7.print("Concealed: "); m7.vdu(C.CONCEAL, C.ALPHA_YELLOW); m7.print("SECRET REVEALED!");
+    m7.vdu(C.ALPHA_WHITE); m7.print("Concealed: "); m7.vdu(C.ALPHA_YELLOW, C.CONCEAL); m7.print("SECRET REVEALED!");
     m7.tab(0, 22);
     m7.vdu(C.ALPHA_CYAN, C.FLASH); m7.print("Flashing (1 Hz, 3:1 duty cycle)");
   }
@@ -433,9 +433,14 @@
     const s = vid.spec;
     vid.clear(0);
     const maxC = s.colours - 1;
+    const solidWhite = Math.min(7, maxC);
+    const narrow = s.width <= 160;
 
-    // Header text in BBC OS 8x8 font
-    vid.drawText(`BBC MICRO MODE ${s.mode} (${s.width}x${s.height}, ${s.colours} COL)`, 4, 6, maxC);
+    // Header text in BBC OS 8x8 font (solid white, fits 20 cols in MODE 2/5)
+    const title = narrow
+      ? `MODE ${s.mode} ${s.width}x${s.height} ${s.colours}C`
+      : `BBC MICRO MODE ${s.mode} (${s.width}x${s.height}, ${s.colours} COL)`;
+    vid.drawText(title, 4, 6, solidWhite);
     vid.drawLine(0, 18, s.width - 1, 18, Math.min(2, maxC));
 
     // Colour bars across top half (shows all logical colours, including 8..15 flash in MODE 2!)
@@ -444,37 +449,39 @@
       const bx = 4 + c * barW;
       vid.fillRect(bx, 26, barW - 1, 52, c);
       if (barW >= 10) {
-        vid.drawText(String(c), bx + 1, 82, maxC);
+        vid.drawText(String(c), bx + 1, 82, solidWhite);
       }
     }
 
     // Geometric wireframe starburst (Bresenham drawLine in interleaved BBC VRAM)
-    const cx = Math.floor(s.width * 0.28);
+    const cx = Math.floor(s.width * 0.27);
     const cy = 158;
-    const rx = Math.floor(s.width * 0.22);
+    const rx = Math.floor(s.width * 0.21);
     const ry = 46;
+    const lineCols = Math.min(7, s.colours - 1);
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2;
       const x1 = Math.round(cx + Math.cos(a) * rx);
       const y1 = Math.round(cy + Math.sin(a) * ry);
-      vid.drawLine(cx, cy, x1, y1, (i % (s.colours - 1)) + 1);
+      vid.drawLine(cx, cy, x1, y1, (i % lineCols) + 1);
     }
 
     // BBC OS Font + VDU 23 UDG showcase on right half
-    const tx = Math.floor(s.width * 0.54);
-    vid.drawText("OS 8x8 FONT:", tx, 114, Math.min(3, maxC));
-    vid.drawText("ABCDEFGHIJKL", tx, 128, maxC);
-    vid.drawText("0123456789!?", tx, 140, Math.min(2, maxC));
-    vid.drawText("VDU 23 UDG:", tx, 160, Math.min(3, maxC));
-    for (let i = 0; i < 6; i++) {
-      vid.drawChar(String.fromCharCode(128), tx + i * 12, 174, (i % (s.colours - 1)) + 1, -1, 2);
+    const tx = Math.floor(s.width * 0.53);
+    vid.drawText(narrow ? "OS 8x8:" : "OS 8x8 FONT:", tx, 114, Math.min(3, maxC));
+    vid.drawText(narrow ? "ABCDEFGH" : "ABCDEFGHIJKL", tx, 128, solidWhite);
+    vid.drawText(narrow ? "01234567" : "0123456789!?", tx, 140, Math.min(2, maxC));
+    vid.drawText(narrow ? "VDU 23:" : "VDU 23 UDG:", tx, 160, Math.min(3, maxC));
+    const udgCount = narrow ? 5 : 6;
+    for (let i = 0; i < udgCount; i++) {
+      vid.drawChar(String.fromCharCode(128), tx + i * 12, 174, (i % lineCols) + 1, -1, 2);
     }
 
     if (s.mode === 2) {
       vid.drawText("FLASH COLOURS 8-15", 8, 224, 11);
       vid.drawText("HARDWARE ULA FLASH!", 4, 238, 9);
     } else {
-      vid.drawText("CLICK PALETTE BELOW FOR VDU 19 SWAP", 4, 232, maxC);
+      vid.drawText(narrow ? "CLICK PALETTE BELOW" : "CLICK PALETTE BELOW FOR VDU 19 SWAP", 4, 232, solidWhite);
     }
   }
 
