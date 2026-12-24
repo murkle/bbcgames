@@ -116,21 +116,6 @@
     background: #000;
     touch-action: manipulation;
   }
-  .scanlines {
-    pointer-events: none;
-    position: absolute;
-    inset: 0;
-    background: repeating-linear-gradient(
-      to bottom,
-      rgba(0, 0, 0, 0) 0px,
-      rgba(0, 0, 0, 0) 2px,
-      rgba(0, 0, 0, 0.24) 2px,
-      rgba(0, 0, 0, 0.24) 4px
-    );
-    opacity: 0;
-    transition: opacity 0.15s;
-  }
-  .bezel.crt .scanlines { opacity: 1; }
 
   .footer {
     flex: 0 0 auto;
@@ -190,7 +175,6 @@
     <div class="controls">
       <button id="btnSound" class="active" title="Toggle BBC Micro SN76489 sound (S/Q)">Sound: On</button>
       <button id="btnPause" title="Pause / Resume (P)">Pause</button>
-      <button id="btnCrt" title="Toggle subtle CRT scanlines">CRT: Off</button>
       <button id="btnRestart" title="Restart (Escape)">Restart</button>
       <button id="btnFullscreen" title="Fullscreen mode (F11 / Double-tap)">Fullscreen (F11)</button>
       <a href="../../" style="color:#8b95a7;text-decoration:none;font-size:12px;padding:4px 9px;border:1px solid #2b3242;border-radius:6px;background:#191f2a;">&larr; All Games</a>
@@ -200,7 +184,6 @@
   <div class="stage-slot">
     <div class="bezel" id="bezel">
       <canvas id="screen" width="320" height="256" tabindex="0"></canvas>
-      <div class="scanlines"></div>
     </div>
   </div>
 
@@ -1463,7 +1446,6 @@ const canvas = document.getElementById("screen");
 const bezel = document.getElementById("bezel");
 const btnSound = document.getElementById("btnSound");
 const btnPause = document.getElementById("btnPause");
-const btnCrt = document.getElementById("btnCrt");
 const btnRestart = document.getElementById("btnRestart");
 const btnFullscreen = document.getElementById("btnFullscreen");
 
@@ -1495,12 +1477,6 @@ btnPause.addEventListener("click", () => {
     btnPause.textContent = game.paused ? "Resume" : "Pause";
     if (game.paused) sound.silenceAll();
   }
-  canvas.focus();
-});
-btnCrt.addEventListener("click", () => {
-  const on = bezel.classList.toggle("crt");
-  btnCrt.textContent = on ? "CRT: On" : "CRT: Off";
-  btnCrt.classList.toggle("active", on);
   canvas.focus();
 });
 btnRestart.addEventListener("click", () => {

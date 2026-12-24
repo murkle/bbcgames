@@ -107,19 +107,6 @@
     image-rendering: crisp-edges;
     background: #000;
   }
-  .scanlines::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: repeating-linear-gradient(
-      to bottom,
-      rgba(0, 0, 0, 0) 0px,
-      rgba(0, 0, 0, 0) 2px,
-      rgba(0, 0, 0, 0.24) 2px,
-      rgba(0, 0, 0, 0.24) 4px
-    );
-  }
   .overlay-input {
     position: absolute;
     inset: 0;
@@ -279,7 +266,6 @@
     </div>
     <div class="controls">
       <button class="btn active" id="btnSound" title="Toggle BBC Micro SN76489 audio (M)">Sound: ON</button>
-      <button class="btn active" id="btnCrt" title="Toggle CRT scanlines">CRT: ON</button>
       <button class="btn" id="btnPause" title="Pause / Resume (P)">Pause</button>
       <button class="btn" id="btnAi" title="Toggle 29.9 KB pixel-only ML pilot (A)">AI: OFF</button>
       <button class="btn" id="btnVision" title="Show what the ML model sees from screen pixels (V)">Vision</button>
@@ -291,7 +277,7 @@
   </div>
 
   <div class="stage-slot">
-  <div class="bezel scanlines" id="bezel">
+  <div class="bezel" id="bezel">
     <canvas id="screen" width="320" height="256"></canvas>
     <div class="vision-hud" id="visionHud">
       <div class="vision-title"><span>PIXEL ML (29.9KB)</span><span id="visionAct">IDLE</span></div>
@@ -1414,7 +1400,6 @@ const nameOverlay = document.getElementById("nameOverlay");
 const nameInput = document.getElementById("nameInput");
 const finalScoreLabel = document.getElementById("finalScoreLabel");
 const btnSound = document.getElementById("btnSound");
-const btnCrt = document.getElementById("btnCrt");
 const btnPause = document.getElementById("btnPause");
 const btnHelp = document.getElementById("btnHelp");
 const btnRestart = document.getElementById("btnRestart");
@@ -1446,12 +1431,6 @@ btnSound.addEventListener("click", () => {
   game.sound.setEnabled(!game.sound.enabled);
   btnSound.textContent = `Sound: ${game.sound.enabled ? "ON" : "OFF"}`;
   btnSound.classList.toggle("active", game.sound.enabled);
-});
-
-btnCrt.addEventListener("click", () => {
-  const on = bezel.classList.toggle("scanlines");
-  btnCrt.textContent = `CRT: ${on ? "ON" : "OFF"}`;
-  btnCrt.classList.toggle("active", on);
 });
 
 btnPause.addEventListener("click", () => {
