@@ -61,6 +61,8 @@ jobs:
           cp -r demos _site/demos
           cp -r lib/bbc-sound/js _site/lib/bbc-sound/js
           cp -r lib/bbc-sound/wasm _site/lib/bbc-sound/wasm
+          cp -r lib/bbc-mode7 _site/lib/bbc-mode7
+          cp -r lib/bbc-video _site/lib/bbc-video
           touch _site/.nojekyll
 
       - name: Setup Pages

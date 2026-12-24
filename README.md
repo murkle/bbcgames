@@ -9,10 +9,13 @@ Playable BBC Micro game conversions in JavaScript and a reusable, cycle-accurate
 | --- | --- |
 | Games & Demos Launcher | <https://murkle.github.io/bbcgames/> |
 | **Knight Lore** (J2Wasm BBC Audio) | <https://murkle.github.io/bbcgames/games/knight-lore/> |
-| **Acornsoft Tetrapod** (Bug-Fixed 1984 Port + J2Wasm Audio) | <https://murkle.github.io/bbcgames/games/tetrapod/> |
-| **Galactic Firebird V2** (Bug-Fixed 1983 Port + Pixel ML + J2Wasm Audio) | <https://murkle.github.io/bbcgames/games/galactic-firebird/> |
+| **Acornsoft Tetrapod** (Bug-Fixed 1984 Port + MODE 7/1 + J2Wasm Audio) | <https://murkle.github.io/bbcgames/games/tetrapod/> |
+| **Galactic Firebird V2** (Bug-Fixed 1983 Port + MODE 7/2 + Pixel ML + J2Wasm Audio) | <https://murkle.github.io/bbcgames/games/galactic-firebird/> |
+| **BBC MODE 7 (SAA5050) & Bitmap Video Demo** | <https://murkle.github.io/bbcgames/demos/bbc-video/> |
 | **BBC Sound & Speech Demo (Google J2Wasm)** | <https://murkle.github.io/bbcgames/demos/bbc-sound/wasm.html> |
 | **BBC Sound & Speech Demo (Pure JS)** | <https://murkle.github.io/bbcgames/demos/bbc-sound/> |
+
+All three games support clean **F11 fullscreen** (hides all surrounding page chrome and scales the game canvas to fill the screen cleanly).
 
 ## Repository Layout
 ```text
@@ -23,19 +26,25 @@ bbcgames/
 ├── index.html                    # Root launcher page
 ├── games/
 │   ├── knight-lore/
-│   │   └── index.html            # Knight Lore (loads ../../lib/bbc-sound/wasm/bbc_sound_wasm.js)
+│   │   └── index.html            # Knight Lore (J2Wasm audio + F11 fullscreen)
 │   ├── tetrapod/
-│   │   ├── index.html            # Acornsoft Tetrapod (all 9 fixes from murkle/AcornsoftTetrapod)
+│   │   ├── index.html            # Acornsoft Tetrapod (9 fixes + MODE 7/1 + J2Wasm + F11)
 │   │   └── README.md             # Bug-fix notes & link to 6502 disassembly
 │   └── galactic-firebird/
-│       ├── index.html            # Galactic Firebird V2 (MODE 2 + Pixel ML Pilot + J2Wasm audio)
+│       ├── index.html            # Galactic Firebird V2 (MODE 7/2 + Pixel ML + J2Wasm + F11)
 │       ├── GalacticFirebirdV2.asm # Reconstructed 6502 source (BBC 6502 Web Assembler v2.0+)
 │       └── README.md             # Source & port notes
 ├── demos/
+│   ├── bbc-video/
+│   │   └── index.html            # Interactive MODE 7 (SAA5050) & MODE 0/1/2/4/5 Video Demo
 │   └── bbc-sound/
 │       ├── index.html            # Sound & Speech Demo (Pure JS)
 │       └── wasm.html             # Sound & Speech Demo (Google J2Wasm WasmGC)
 ├── lib/
+│   ├── bbc-mode7/
+│   │   └── bbc_mode7.js          # Standalone SAA5050 MODE 7 Teletext renderer (from jsbeeb)
+│   ├── bbc-video/
+│   │   └── bbc_video.js          # Standalone MODE 0/1/2/4/5 VRAM, ULA palette/flash & F11 fullscreen
 │   └── bbc-sound/
 │       ├── js/bbc_sound.js       # Standalone single-file JS SN76489 + MOS + Speech library
 │       ├── wasm/

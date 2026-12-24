@@ -272,6 +272,7 @@
       <button class="btn" id="btnVision" title="Show what the ML model sees from screen pixels (V)">Vision</button>
       <button class="btn" id="btnHelp" title="Show original instructions (I)">Instructions</button>
       <button class="btn" id="btnRestart" title="Restart game">Restart</button>
+      <button class="btn" id="btnFullscreen" title="Fullscreen mode (F11)">Fullscreen (F11)</button>
       <a class="btn" href="../../" style="text-decoration:none;color:inherit;border:1px solid #2b3242;border-radius:6px;padding:4px 9px;background:#191f2a;">&larr; All Games</a>
     </div>
   </div>
@@ -316,6 +317,8 @@
 </div>
 
 <script src="../../lib/bbc-sound/wasm/bbc_sound_wasm.js"></script>
+<script src="../../lib/bbc-video/bbc_video.js"></script>
+<script src="../../lib/bbc-mode7/bbc_mode7.js"></script>
 <script>
 (() => {
 "use strict";
@@ -325,68 +328,7 @@
 // ============================================================================
 const FB_DATA = {"playerSprites":[{"rows":6,"cols":6,"odd":[0,0,0,32,0,0,0,0,16,48,0,0,0,0,16,48,0,0,0,48,48,48,48,32,0,48,48,16,48,32,0,48,0,0,16,32],"even":[0,0,16,0,0,0,0,0,48,32,0,0,0,0,48,32,0,0,16,48,48,48,48,0,16,48,32,48,48,0,16,32,0,0,48,0]},{"rows":4,"cols":1,"odd":[32,32,32,0],"even":[16,16,16,0]},{"rows":4,"cols":1,"odd":[0,0,0,0],"even":[0,0,0,0]},{"rows":6,"cols":6,"odd":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"even":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}],"firebirdSprites":[{"rows":7,"cols":4,"odd":[0,0,0,0,0,3,1,2,0,6,12,2,0,4,4,0,0,6,12,2,0,3,1,2,0,0,0,0],"even":[0,0,0,0,1,2,3,0,1,12,9,0,0,8,8,0,1,12,9,0,1,2,3,0,0,0,0,0]},{"rows":4,"cols":2,"odd":[0,0,0,2,0,8,0,0],"even":[0,0,1,0,4,0,0,0]},{"rows":4,"cols":1,"odd":[0,10,10,0],"even":[0,5,5,0]},{"rows":5,"cols":3,"odd":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"even":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}],"firebirdOrbit":[15,0,16,0,17,0,18,0,19,1,20,1,21,2,22,2,23,3,24,4,25,5,26,6,27,7,28,8,28,9,28,10,29,11,29,12,29,13,29,14,29,15,29,16,29,17,29,18,28,19,28,20,28,21,27,22,26,23,25,24,24,25,23,26,22,27,21,27,21,27,20,28,19,28,18,29,17,29,16,29,15,29,14,29,13,29,12,29,11,29,10,28,9,28,8,27,7,27,6,26,5,25,4,24,3,23,2,22,1,21,1,20,1,19,0,18,0,17,0,16,0,15,0,14,0,13,0,12,0,11,1,10,1,9,1,8,2,7,3,6,4,5,5,4,6,3,7,2,8,2,9,1,10,1,11,0,12,0,13,0],"astroSprites":[{"rows":9,"cols":6,"odd":[0,0,0,0,0,0,0,0,195,195,130,0,0,65,195,195,195,0,0,65,204,198,201,0,0,65,204,198,201,0,0,65,195,195,195,0,0,195,130,130,195,130,0,195,0,0,65,130,0,0,0,0,0,0],"even":[0,0,0,0,0,0,0,65,195,195,0,0,0,195,195,195,130,0,0,198,201,204,130,0,0,198,201,204,130,0,0,195,195,195,130,0,65,195,65,65,195,0,65,130,0,0,195,0,0,0,0,0,0,0]},{"rows":9,"cols":6,"odd":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"even":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},{"rows":9,"cols":6,"odd":[0,0,0,0,0,0,0,0,48,48,32,0,0,16,48,48,48,0,0,16,48,48,48,0,0,16,48,48,48,0,0,16,48,48,48,0,0,48,32,32,48,32,0,48,0,0,16,32,0,0,0,0,0,0],"even":[0,0,0,0,0,0,0,16,48,48,0,0,0,48,48,48,32,0,0,48,48,48,32,0,0,48,48,48,32,0,0,48,48,48,32,0,16,48,16,16,48,0,16,32,0,0,48,0,0,0,0,0,0,0]},{"rows":5,"cols":2,"odd":[0,0,0,0,170,170,255,170,85,0],"even":[0,0,0,0,170,170,255,170,85,0]}],"astroPath":[16,6,17,5,18,4,19,3,20,2,21,1,22,0,23,0,24,0,25,0,26,0,27,0,28,0,29,1,30,2,31,3,32,4,32,5,32,6,32,7,32,8,31,9,30,10,29,11,28,12,27,12,26,12,25,12,24,12,23,12,22,12,21,11,20,10,19,9,18,8,17,7,16,6,15,5,14,4,13,3,12,2,11,1,10,0,9,0,8,0,7,0,6,0,5,0,4,0,3,1,2,2,1,3,0,4,0,5,0,6,0,7,0,8,1,9,2,10,3,11,4,12,5,12,6,12,7,12,8,12,9,12,10,12,11,11,12,10,13,9,14,8,15,7],"megonSprites":[{"rows":5,"cols":2,"data":[0,0,63,63,42,21,63,63,21,42]},{"rows":4,"cols":2,"data":[63,63,42,21,63,63,21,42]},{"rows":3,"cols":2,"data":[42,21,63,63,21,42]},{"rows":2,"cols":2,"data":[63,63,21,42]},{"rows":1,"cols":2,"data":[21,42]},{"rows":5,"cols":2,"data":[0,0,48,48,48,48,48,48,48,48]},{"rows":3,"cols":12,"data":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},{"rows":3,"cols":12,"data":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,63,63,63,63,63,63,63,63,63,63,0]},{"rows":3,"cols":12,"data":[0,0,0,0,0,0,0,0,0,0,0,0,0,63,63,63,63,63,63,63,63,63,63,0,21,63,63,63,63,63,63,63,63,63,63,42]},{"rows":3,"cols":12,"data":[0,63,63,63,63,63,63,63,63,63,63,0,21,63,63,63,63,63,63,63,63,63,63,42,63,63,63,63,63,63,63,63,63,63,63,63]},{"rows":3,"cols":10,"data":[0,63,63,63,63,63,63,63,63,0,21,63,63,63,63,63,63,63,63,42,63,63,63,63,63,63,63,63,63,63]},{"rows":3,"cols":8,"data":[0,63,63,63,63,63,63,0,21,63,63,63,63,63,63,42,63,63,63,63,63,63,63,63]},{"rows":3,"cols":6,"data":[0,63,63,63,63,0,21,63,63,63,63,42,63,63,63,63,63,63]},{"rows":3,"cols":4,"data":[0,63,63,0,21,63,63,42,63,63,63,63]},{"rows":5,"cols":2,"data":[0,0,0,0,0,0,0,0,0,0]}],"palettePairs":[[4,7],[1,5],[2,3],[7,2],[8,1],[9,6],[10,12],[11,3],[15,3]],"levels":[[15,0,30,4,1,30,10,4],[20,1,35,5,2,40,15,4],[25,2,40,6,2,50,20,5],[30,3,45,7,2,60,25,5],[35,4,50,8,3,70,30,6],[40,5,55,9,3,80,35,6],[45,6,60,10,4,90,40,7],[50,7,65,10,4,100,45,8]]};
 
-const BBC_RGB = [
-  [0x00, 0x00, 0x00],
-  [0xff, 0x00, 0x00],
-  [0x00, 0xff, 0x00],
-  [0xff, 0xff, 0x00],
-  [0x00, 0x00, 0xff],
-  [0xff, 0x00, 0xff],
-  [0x00, 0xff, 0xff],
-  [0xff, 0xff, 0xff],
-];
-
-const FONT8 = {
-  ' ': [0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00],
-  '0': [0x3C,0x66,0x6E,0x76,0x66,0x66,0x3C,0x00],
-  '1': [0x18,0x38,0x18,0x18,0x18,0x18,0x7E,0x00],
-  '2': [0x3C,0x66,0x06,0x1C,0x30,0x60,0x7E,0x00],
-  '3': [0x3C,0x66,0x06,0x1C,0x06,0x66,0x3C,0x00],
-  '4': [0x0C,0x1C,0x3C,0x6C,0x7E,0x0C,0x0C,0x00],
-  '5': [0x7E,0x60,0x7C,0x06,0x06,0x66,0x3C,0x00],
-  '6': [0x3C,0x60,0x7C,0x66,0x66,0x66,0x3C,0x00],
-  '7': [0x7E,0x06,0x0C,0x18,0x30,0x30,0x30,0x00],
-  '8': [0x3C,0x66,0x66,0x3C,0x66,0x66,0x3C,0x00],
-  '9': [0x3C,0x66,0x66,0x3E,0x06,0x0C,0x38,0x00],
-  'A': [0x18,0x3C,0x66,0x66,0x7E,0x66,0x66,0x00],
-  'B': [0x7C,0x66,0x66,0x7C,0x66,0x66,0x7C,0x00],
-  'C': [0x3C,0x66,0x60,0x60,0x60,0x66,0x3C,0x00],
-  'D': [0x78,0x6C,0x66,0x66,0x66,0x6C,0x78,0x00],
-  'E': [0x7E,0x60,0x60,0x78,0x60,0x60,0x7E,0x00],
-  'F': [0x7E,0x60,0x60,0x78,0x60,0x60,0x60,0x00],
-  'G': [0x3C,0x66,0x60,0x6E,0x66,0x66,0x3E,0x00],
-  'H': [0x66,0x66,0x66,0x7E,0x66,0x66,0x66,0x00],
-  'I': [0x3C,0x18,0x18,0x18,0x18,0x18,0x3C,0x00],
-  'J': [0x1E,0x0C,0x0C,0x0C,0x6C,0x6C,0x38,0x00],
-  'K': [0x66,0x6C,0x78,0x70,0x78,0x6C,0x66,0x00],
-  'L': [0x60,0x60,0x60,0x60,0x60,0x60,0x7E,0x00],
-  'M': [0x63,0x77,0x7F,0x6B,0x63,0x63,0x63,0x00],
-  'N': [0x66,0x76,0x7E,0x7E,0x6E,0x66,0x66,0x00],
-  'O': [0x3C,0x66,0x66,0x66,0x66,0x66,0x3C,0x00],
-  'P': [0x7C,0x66,0x66,0x7C,0x60,0x60,0x60,0x00],
-  'Q': [0x3C,0x66,0x66,0x66,0x6A,0x6C,0x36,0x00],
-  'R': [0x7C,0x66,0x66,0x7C,0x6C,0x66,0x66,0x00],
-  'S': [0x3C,0x66,0x60,0x3C,0x06,0x66,0x3C,0x00],
-  'T': [0x7E,0x18,0x18,0x18,0x18,0x18,0x18,0x00],
-  'U': [0x66,0x66,0x66,0x66,0x66,0x66,0x3C,0x00],
-  'V': [0x66,0x66,0x66,0x66,0x66,0x3C,0x18,0x00],
-  'W': [0x63,0x63,0x63,0x6B,0x7F,0x77,0x63,0x00],
-  'X': [0x66,0x66,0x3C,0x18,0x3C,0x66,0x66,0x00],
-  'Y': [0x66,0x66,0x66,0x3C,0x18,0x18,0x18,0x00],
-  'Z': [0x7E,0x06,0x0C,0x18,0x30,0x60,0x7E,0x00],
-  '.': [0x00,0x00,0x00,0x00,0x00,0x18,0x18,0x00],
-  ',': [0x00,0x00,0x00,0x00,0x00,0x18,0x18,0x30],
-  '!': [0x18,0x18,0x18,0x18,0x18,0x00,0x18,0x00],
-  ':': [0x00,0x18,0x18,0x00,0x18,0x18,0x00,0x00],
-  '-': [0x00,0x00,0x00,0x7E,0x00,0x00,0x00,0x00],
-  '/': [0x02,0x06,0x0C,0x18,0x30,0x60,0x40,0x00],
-  '(': [0x0C,0x18,0x30,0x30,0x30,0x18,0x0C,0x00],
-  ')': [0x30,0x18,0x0C,0x0C,0x0C,0x18,0x30,0x00],
-  '\'':[0x18,0x18,0x30,0x00,0x00,0x00,0x00,0x00],
-  '|': [0x18,0x18,0x18,0x18,0x18,0x18,0x18,0x00],
-  '=': [0x00,0x00,0x7E,0x00,0x7E,0x00,0x00,0x00],
-  '+': [0x00,0x18,0x18,0x7E,0x18,0x18,0x00,0x00],
-};
+const FONT8 = BBCVideo.FONT8;
 
 // ============================================================================
 // BBC MICRO SOUND (powered by bbc_sound.js: cycle-accurate 500 kHz SN76489,
@@ -460,54 +402,33 @@ class BbcSound {
 
 class Mode2Display {
   constructor(canvas) {
+    this.bbc = new BBCVideo.BbcDisplay(canvas, { mode: 2 });
     this.canvas = canvas;
-    this.ctx = canvas.getContext("2d", { alpha: false });
-    this.img = this.ctx.createImageData(320, 256);
-    this.vram = new Uint8Array(0x5000);
-    this.palette = new Uint8Array(16);
+    this.ctx = this.bbc.ctx;
+    this.vram = this.bbc.vram;
+    this.palette = this.bbc.palette;
     this.flashPhase = 0;
     this.flashCounter = 0;
     this.resetPalette();
   }
 
   resetPalette() {
-    for (let i = 0; i < 16; i++) this.palette[i] = i;
+    this.bbc.resetPalette();
     for (const [logCol, physCol] of FB_DATA.palettePairs) {
-      this.palette[logCol & 15] = physCol & 15;
+      this.bbc.setPalette(logCol & 15, physCol & 15);
     }
   }
 
   clear() {
-    this.vram.fill(0);
-  }
-
-  static encodePixelLeft(c) {
-    return ((c & 8) ? 0x80 : 0) | ((c & 4) ? 0x20 : 0) | ((c & 2) ? 0x08 : 0) | ((c & 1) ? 0x02 : 0);
-  }
-  static encodePixelRight(c) {
-    return ((c & 8) ? 0x40 : 0) | ((c & 4) ? 0x10 : 0) | ((c & 2) ? 0x04 : 0) | ((c & 1) ? 0x01 : 0);
+    this.bbc.clear(0);
   }
 
   drawTextCell(col, row, ch, fgCol = 7, bgCol = 0) {
-    const glyph = FONT8[ch] || FONT8[' '];
-    const base = row * 640 + col * 32;
-    for (let r = 0; r < 8; r++) {
-      const bits = glyph[r];
-      for (let bx = 0; bx < 4; bx++) {
-        const pL = (bits & (0x80 >> (bx * 2))) ? fgCol : bgCol;
-        const pR = (bits & (0x40 >> (bx * 2))) ? fgCol : bgCol;
-        const idx = base + bx * 8 + r;
-        if (idx >= 0 && idx < 0x5000) {
-          this.vram[idx] = Mode2Display.encodePixelLeft(pL) | Mode2Display.encodePixelRight(pR);
-        }
-      }
-    }
+    this.bbc.drawTextCell(col, row, ch, fgCol, bgCol);
   }
 
   drawText(col, row, str, fgCol = 7, bgCol = 0) {
-    for (let i = 0; i < str.length; i++) {
-      this.drawTextCell(col + i, row, str[i], fgCol, bgCol);
-    }
+    this.bbc.drawTextRow(col, row, str, fgCol, bgCol);
   }
 
   plotSpriteWithCollision(x, y, rows, cols, bytes) {
@@ -604,48 +525,14 @@ class Mode2Display {
       this.flashCounter = 0;
       this.flashPhase ^= 1;
     }
-
-    const lut = new Uint8Array(16 * 3);
-    for (let i = 0; i < 16; i++) {
-      let p = this.palette[i];
-      if (p >= 8) {
-        p = this.flashPhase ? ((p ^ 7) & 7) : (p & 7);
-      }
-      const rgb = BBC_RGB[p & 7];
-      lut[i * 3] = rgb[0];
-      lut[i * 3 + 1] = rgb[1];
-      lut[i * 3 + 2] = rgb[2];
-    }
-
-    const out = this.img.data;
-    const vram = this.vram;
-    for (let charRow = 0; charRow < 32; charRow++) {
-      const rowBase = charRow * 640;
-      for (let scan = 0; scan < 8; scan++) {
-        const y = (charRow << 3) | scan;
-        let dst = y * 320 * 4;
-        let src = rowBase + scan;
-        for (let col = 0; col < 80; col++, src += 8) {
-          const b = vram[src];
-          const cL = ((b & 0x80) >> 4) | ((b & 0x20) >> 3) | ((b & 0x08) >> 2) | ((b & 0x02) >> 1);
-          const cR = ((b & 0x40) >> 3) | ((b & 0x10) >> 2) | ((b & 0x04) >> 1) | (b & 0x01);
-          const oL = cL * 3;
-          const oR = cR * 3;
-          out[dst]     = lut[oL];     out[dst + 1] = lut[oL + 1]; out[dst + 2] = lut[oL + 2]; out[dst + 3] = 255;
-          out[dst + 4] = lut[oL];     out[dst + 5] = lut[oL + 1]; out[dst + 6] = lut[oL + 2]; out[dst + 7] = 255;
-          out[dst + 8] = lut[oR];     out[dst + 9] = lut[oR + 1]; out[dst + 10]= lut[oR + 2]; out[dst + 11]= 255;
-          out[dst + 12]= lut[oR];     out[dst + 13]= lut[oR + 1]; out[dst + 14]= lut[oR + 2]; out[dst + 15]= 255;
-          dst += 16;
-        }
-      }
-    }
-    this.ctx.putImageData(this.img, 0, 0);
+    this.bbc.render(this.flashPhase);
   }
 }
 
 class GalacticFirebirdGame {
   constructor(canvas) {
     this.display = new Mode2Display(canvas);
+    this.mode7 = new BBCMode7.Mode7Display(canvas);
     this.sound = new BbcSound();
     this.mode = "TITLE";
     this.paused = false;
@@ -1370,36 +1257,42 @@ class GalacticFirebirdGame {
   }
 
   drawTeletext(lines) {
-    const ctx = this.display.ctx;
-    ctx.fillStyle = "#000000";
-    ctx.fillRect(0, 0, 320, 256);
-    const blinkOn = ((this.tickCount >> 4) & 1) === 0;
+    const COLOR_MAP = {
+      "#ff0000": 1, "#00ff00": 2, "#ffff00": 3,
+      "#0000ff": 4, "#ff00ff": 5, "#00ffff": 6, "#ffffff": 7,
+    };
+    const m7 = this.mode7;
+    const C = BBCMode7.CTRL;
+    m7.cls();
 
-    for (const item of lines) {
-      if (item.flash && !blinkOn) continue;
-      if (item.bg) {
-        ctx.fillStyle = item.bg;
-        ctx.fillRect(item.x * 8, item.y * 10 - 1, (item.bgW || item.text.length) * 8, item.doubleH ? 20 : 10);
-      }
-      const scaleY = item.doubleH ? 2 : 1;
-      const color = item.color || "#ffffff";
-      ctx.fillStyle = color;
-      const str = item.text.toUpperCase();
-      for (let i = 0; i < str.length; i++) {
-        const glyph = FONT8[str[i]] || FONT8[' '];
-        const px = (item.x + i) * 8;
-        const py = item.y * 10;
-        for (let r = 0; r < 8; r++) {
-          const bits = glyph[r];
-          if (!bits) continue;
-          for (let b = 0; b < 8; b++) {
-            if (bits & (0x80 >> b)) {
-              ctx.fillRect(px + b, py + r * scaleY, 1, scaleY);
-            }
-          }
+    // Sort by y then x so Teletext control codes flow cleanly left-to-right per row
+    const sorted = lines.slice().sort((a, b) => (a.y - b.y) || (a.x - b.x));
+    for (const item of sorted) {
+      const fg = COLOR_MAP[(item.color || "#ffffff").toLowerCase()] || 7;
+      const bg = item.bg ? (COLOR_MAP[item.bg.toLowerCase()] || 0) : 0;
+      const text = item.text.toUpperCase();
+      const halves = item.doubleH ? 2 : 1;
+
+      for (let h = 0; h < halves; h++) {
+        const row = item.y + h;
+        if (row < 0 || row >= 25) continue;
+        const codes = [];
+        if (bg) codes.push(0x80 | bg, C.NEW_BG);
+        if (item.doubleH) codes.push(C.DOUBLE_HEIGHT);
+        codes.push(0x80 | fg);
+        if (item.flash) codes.push(C.FLASH);
+
+        const startX = Math.max(0, item.x - codes.length);
+        m7.tab(startX, row);
+        for (const c of codes) m7.vdu(c);
+        const maxChars = 40 - m7.cx;
+        m7.print(text.slice(0, maxChars));
+        if (bg && m7.cx < 40) {
+          m7.vdu(C.BLACK_BG);
         }
       }
     }
+    m7.render();
   }
 
   renderCurrentScreen() {
@@ -1509,10 +1402,12 @@ const btnCrt = document.getElementById("btnCrt");
 const btnPause = document.getElementById("btnPause");
 const btnHelp = document.getElementById("btnHelp");
 const btnRestart = document.getElementById("btnRestart");
+const btnFullscreen = document.getElementById("btnFullscreen");
 const btnSaveName = document.getElementById("btnSaveName");
 const statusText = document.getElementById("statusText");
 
 const game = new GalacticFirebirdGame(canvas);
+BBCVideo.attachFullscreen({ stage: bezel, canvas, button: btnFullscreen, aspectRatio: "5 / 4" });
 
 function openNameOverlay(score) {
   finalScoreLabel.textContent = `SCORE: ${score}`;

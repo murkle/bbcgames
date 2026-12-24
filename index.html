@@ -276,26 +276,35 @@
           <a class="btn" href="demos/bbc-sound/">Open Pure JS Demo &rarr;</a>
         </div>
       </article>
+      <article class="card">
+        <div class="card-head">
+          <h2>MODE 7 (SAA5050) &amp; Bitmap Video Demo</h2>
+          <div class="badges">
+            <span class="badge wasm">jsbeeb SAA5050</span>
+            <span class="badge amber">MODE 0/1/2/4/5/7</span>
+          </div>
+        </div>
+        <p>Live 12&times;20 diagonal-smoothed SAA5050 Teletext renderer (CEEFAX, <em>Galactic Firebird</em> &amp; <em>Tetrapod</em> title screens, custom Teletext editor, Reveal/Flash/Mosaics) plus interactive MODE 0–5 hardware VRAM &amp; ULA palette/flash demo.</p>
+        <div class="actions">
+          <a class="btn cyan" href="demos/bbc-video/">Open MODE 7 &amp; Video Demo &rarr;</a>
+        </div>
+      </article>
     </div>
   </section>
 
   <section>
-    <div class="section-title">Shared BBC Sound Library</div>
+    <div class="section-title">Shared BBC Micro Libraries</div>
     <div class="card">
-      <p>Both <code>bbc_sound_wasm.js</code> (Java &rarr; Google J2Wasm WasmGC) and <code>bbc_sound.js</code> (pure JS) expose the exact same drop-in <code>BBCSound.BBCSoundEngine</code> API for any BBC Micro game conversion:</p>
-      <pre class="snippet">&lt;!-- Drop-in Google J2Wasm WasmGC engine (or swap for lib/bbc-sound/js/bbc_sound.js) --&gt;
-&lt;script src="https://murkle.github.io/bbcgames/lib/bbc-sound/wasm/bbc_sound_wasm.js"&gt;&lt;/script&gt;
-&lt;script&gt;
-  const bbc = new BBCSound.BBCSoundEngine({ output: "board", board: "bbc" });
-  window.addEventListener("pointerdown", async () =&gt; {
-    await bbc.start();
-    bbc.sound(0x11, -13, 100, 6); // Authentic BBC Micro Ctrl-G 512 Hz beep
-  }, { once: true });
-&lt;/script&gt;</pre>
+      <p>Reusable zero-dependency BBC Micro libraries extracted from <code>jsbeeb</code> — drop-in SN76489 sound &amp; speech (Google J2Wasm WasmGC or Pure JS), SAA5050 MODE 7 Teletext, and MODE 0/1/2/4/5 hardware video + F11 fullscreen:</p>
+      <pre class="snippet">&lt;script src="https://murkle.github.io/bbcgames/lib/bbc-sound/wasm/bbc_sound_wasm.js"&gt;&lt;/script&gt;
+&lt;script src="https://murkle.github.io/bbcgames/lib/bbc-mode7/bbc_mode7.js"&gt;&lt;/script&gt;
+&lt;script src="https://murkle.github.io/bbcgames/lib/bbc-video/bbc_video.js"&gt;&lt;/script&gt;</pre>
       <div class="actions">
         <a class="btn" href="lib/bbc-sound/wasm/bbc_sound_wasm.js">bbc_sound_wasm.js</a>
         <a class="btn" href="lib/bbc-sound/wasm/bbcsound.wasm">bbcsound.wasm (14.9 KB)</a>
         <a class="btn" href="lib/bbc-sound/js/bbc_sound.js">bbc_sound.js</a>
+        <a class="btn" href="lib/bbc-mode7/bbc_mode7.js">bbc_mode7.js</a>
+        <a class="btn" href="lib/bbc-video/bbc_video.js">bbc_video.js</a>
       </div>
     </div>
   </section>

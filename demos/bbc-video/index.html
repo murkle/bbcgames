@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BBC Micro MODE 7 (SAA5050) &amp; Bitmap Video Demo — bbc_mode7.js + bbc_video.js</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230c0e13'/%3E%3Crect x='2' y='4' width='2.5' height='8' rx='1' fill='%23ff5566'/%3E%3Crect x='5.5' y='4' width='2.5' height='8' rx='1' fill='%23ffb833'/%3E%3Crect x='9' y='4' width='2.5' height='8' rx='1' fill='%2344e58a'/%3E%3Crect x='12.5' y='4' width='2.5' height='8' rx='1' fill='%2338e4ff'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #0b0d12;
+    --panel: #141822;
+    --panel-hi: #1c2231;
+    --border: #283044;
+    --text: #e8edf7;
+    --muted: #8d97ae;
+    --amber: #ffb833;
+    --cyan: #38e4ff;
+    --red: #ff5566;
+    --green: #44e58a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 13px;
+    line-height: 1.45;
+    padding: 20px;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+  header {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 18px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  .bbc-stripe {
+    display: inline-block; width: 10px; height: 10px; border-radius: 2px;
+    background: var(--red); box-shadow: 14px 0 0 var(--amber), 28px 0 0 var(--green), 42px 0 0 var(--cyan);
+    margin-right: 52px; vertical-align: middle;
+  }
+  header h1 { font-size: 17px; color: var(--amber); }
+  header p { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 18px; }
+  @media (max-width: 540px) { .grid-2 { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .card h2 {
+    font-size: 13px; color: var(--cyan); text-transform: uppercase; letter-spacing: 0.9px;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .card h2 span.sub { font-size: 11px; color: var(--muted); text-transform: none; letter-spacing: 0; font-weight: 400; }
+  .screen-box {
+    background: #000;
+    border: 2px solid #262e42;
+    border-radius: 6px;
+    padding: 6px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  canvas.bbc-screen {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    display: block;
+    background: #000;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  button, a.nav-btn, select {
+    background: var(--panel-hi);
+    color: var(--text);
+    border: 1px solid #384158;
+    border-radius: 5px;
+    padding: 6px 10px;
+    font: inherit;
+    font-size: 11.5px;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  button:hover, a.nav-btn:hover { background: #262e42; border-color: #5a6a8e; }
+  button.active { border-color: var(--cyan); color: var(--cyan); background: #142534; }
+  button.amber { border-color: #7c5618; color: var(--amber); }
+  button.amber:hover { border-color: var(--amber); background: #2b2110; }
+  textarea {
+    width: 100%;
+    min-height: 76px;
+    background: #090b10;
+    color: var(--green);
+    border: 1px solid #252d3f;
+    border-radius: 5px;
+    padding: 8px;
+    font: inherit;
+    font-size: 11.5px;
+    resize: vertical;
+  }
+  .pal-grid {
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+  }
+  .pal-slot {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: #0e121a; border: 1px solid #262f44; border-radius: 5px;
+    padding: 4px 7px; font-size: 11px;
+  }
+  .swatch {
+    width: 14px; height: 14px; border-radius: 3px; border: 1px solid #566;
+    display: inline-block;
+  }
+  .meta { font-size: 11px; color: var(--muted); }
+  .meta b { color: var(--text); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1><span class="bbc-stripe"></span>BBC Micro MODE 7 (SAA5050) &amp; Bitmap Video Demo</h1>
+      <p>Standalone <code>bbc_mode7.js</code> (jsbeeb SAA5050 12&times;20 diagonal-smoothed Teletext) + <code>bbc_video.js</code> (MODE 0, 1, 2, 4, 5 hardware VRAM &amp; ULA palette/flash)</p>
+    </div>
+    <div class="row">
+      <a class="nav-btn" href="../bbc-sound/wasm.html">Sound Demo (J2Wasm)</a>
+      <a class="nav-btn" href="../../">&larr; All Games</a>
+    </div>
+  </header>
+
+  <div class="grid-2">
+    <!-- Panel 1: MODE 7 / SAA5050 Teletext -->
+    <section class="card">
+      <h2>
+        1. MODE 7 (SAA5050 Teletext)
+        <span class="sub" id="m7Info">40&times;25 &middot; 480&times;500 rounded ROM</span>
+      </h2>
+
+      <div class="screen-box" id="m7Stage">
+        <canvas id="m7Canvas" class="bbc-screen" width="480" height="500"></canvas>
+      </div>
+
+      <div class="row" id="m7Presets">
+        <button class="active" data-preset="ceefax">CEEFAX P100</button>
+        <button data-preset="firebird">Galactic Firebird Title</button>
+        <button data-preset="tetrapod">Tetrapod Title</button>
+        <button data-preset="testcard">SAA5050 Test Card</button>
+        <button id="btnReveal" class="amber" title="Toggle Teletext Reveal for Concealed text">Reveal: OFF</button>
+        <button id="btnM7Fs" title="Fullscreen MODE 7 (F11)">Fullscreen (F11)</button>
+      </div>
+
+      <div class="meta">Live Teletext Editor — use tags like <b>[YELLOW]</b>, <b>[RED]</b>, <b>[CYAN]</b>, <b>[NEWBG]</b>, <b>[BLKBG]</b>, <b>[DBL]</b>, <b>[FLASH]</b>, <b>[CONCEAL]</b>:</div>
+      <textarea id="m7Editor" spellcheck="false">[BLUE][NEWBG][DBL][YELLOW]    LIVE MODE 7 TELETEXT EDITOR
+[WHITE]Type any text with SAA5050 tags!
+[CYAN][FLASH]Authentic 12x20 diagonal smoothing!
+[RED][NEWBG][WHITE] New Background [BLKBG][GREEN] & Back to Black
+[YELLOW]Quiz: 6502 clock? [CONCEAL][GREEN]2.0 MHz!</textarea>
+      <div class="row">
+        <button id="btnRenderCustom" class="amber">Render Custom Page</button>
+        <span class="meta">Extracted from <code>jsbeeb</code> <code>teletext.js</code> &amp; <code>teletext_data.js</code></span>
+      </div>
+    </section>
+
+    <!-- Panel 2: BBC Micro Hardware Bitmap Video (MODE 0, 1, 2, 4, 5) -->
+    <section class="card">
+      <h2>
+        2. BBC Hardware Bitmap Modes
+        <span class="sub" id="vidInfo">MODE 2 &middot; 160&times;256 &middot; 16 colours (8 + 8 flash)</span>
+      </h2>
+
+      <div class="screen-box" id="vidStage">
+        <canvas id="vidCanvas" class="bbc-screen" width="320" height="256"></canvas>
+      </div>
+
+      <div class="row" id="modeButtons">
+        <button data-mode="0">MODE 0 (640&times;256, 2c)</button>
+        <button data-mode="1">MODE 1 (320&times;256, 4c)</button>
+        <button class="active" data-mode="2">MODE 2 (160&times;256, 16c)</button>
+        <button data-mode="4">MODE 4 (320&times;256, 2c)</button>
+        <button data-mode="5">MODE 5 (160&times;256, 4c)</button>
+        <button id="btnResetPal" class="amber">Reset Palette</button>
+      </div>
+
+      <div class="meta"><b>Hardware ULA Palette (&amp;FE21 / VDU 19)</b> — click any logical colour to cycle physical 0–7 &amp; flashing 8–15 live (VRAM unchanged!):</div>
+      <div class="pal-grid" id="palGrid"></div>
+      <div class="meta" id="vramStats">VRAM: 20 KB (&amp;3000–&amp;7FFF) interleaved 8-byte character cells &middot; BBC OS 8&times;8 font + VDU 23 UDG</div>
+    </section>
+  </div>
+</div>
+
+<script src="../../lib/bbc-mode7/bbc_mode7.js"></script>
+<script src="../../lib/bbc-video/bbc_video.js"></script>
+<script>
+(() => {
+  "use strict";
+
+  const C = BBCMode7.CTRL;
+  const m7Canvas = document.getElementById("m7Canvas");
+  const m7 = new BBCMode7.Mode7Display(m7Canvas);
+  let revealOn = false;
+
+  // ---- MODE 7 Presets ----
+  function loadCeefax() {
+    m7.cls();
+    m7.tab(0, 0);
+    m7.vdu(C.ALPHA_WHITE); m7.print("  P100 ");
+    m7.vdu(C.ALPHA_YELLOW); m7.print("CEEFAX 100  BBC MICRO  14:20/00");
+
+    // Iconic yellow-on-blue double-height CEEFAX masthead
+    m7.printDoubleHeight(1, "      BBC MICRO   TELETEXT", { x: 0, fg: 3, bg: 4 });
+
+    // Contiguous mosaic rainbow bar
+    m7.tab(0, 4);
+    for (let c = 1; c <= 7; c++) {
+      m7.vdu(0x90 | c);
+      m7.print("||||");
+    }
+
+    m7.tab(0, 6);
+    m7.vdu(C.ALPHA_YELLOW); m7.print("HEADLINES");
+    m7.tab(0, 8);
+    m7.vdu(C.ALPHA_CYAN); m7.print("101 "); m7.vdu(C.ALPHA_WHITE); m7.print("SAA5050 diagonal font smoothing");
+    m7.tab(0, 9);
+    m7.vdu(C.ALPHA_CYAN); m7.print("102 "); m7.vdu(C.ALPHA_WHITE); m7.print("Double-height & New Background");
+    m7.tab(0, 10);
+    m7.vdu(C.ALPHA_CYAN); m7.print("103 "); m7.vdu(C.ALPHA_WHITE); m7.print("Contiguous & Separated Mosaics");
+    m7.tab(0, 11);
+    m7.vdu(C.ALPHA_CYAN); m7.print("104 "); m7.vdu(C.ALPHA_WHITE); m7.print("Knight Lore, Tetrapod & Firebird");
+
+    // Separated graphics divider
+    m7.tab(0, 13);
+    m7.vdu(C.GFX_GREEN, C.SEPARATED);
+    m7.print("~".repeat(38));
+
+    m7.tab(0, 15);
+    m7.vdu(C.ALPHA_MAGENTA); m7.print("TELETEXT QUIZ (Press Reveal!):");
+    m7.tab(0, 17);
+    m7.vdu(C.ALPHA_WHITE); m7.print("Which chip generates MODE 7?");
+    m7.tab(0, 18);
+    m7.vdu(C.ALPHA_YELLOW); m7.print("Answer: ");
+    m7.vdu(C.CONCEAL, C.ALPHA_GREEN); m7.print("Mullard SAA5050!");
+
+    m7.tab(0, 21);
+    m7.vdu(C.ALPHA_RED, C.NEW_BG, C.ALPHA_WHITE, C.FLASH);
+    m7.print("   LIVE SAA5050 FLASHING BANNER!   ");
+    m7.vdu(C.BLACK_BG);
+
+    m7.tab(0, 23);
+    m7.vdu(C.ALPHA_RED); m7.print("Games  ");
+    m7.vdu(C.ALPHA_GREEN); m7.print("Sound  ");
+    m7.vdu(C.ALPHA_YELLOW); m7.print("Video  ");
+    m7.vdu(C.ALPHA_CYAN); m7.print("J2Wasm");
+  }
+
+  function loadFirebirdTitle() {
+    m7.cls();
+    m7.tab(0, 1); m7.vdu(C.ALPHA_BLUE); m7.print("/".repeat(38));
+    m7.printDoubleHeight(2, "GALACTIC FIREBIRD", { x: 8, fg: 3 });
+    m7.tab(23, 5); m7.vdu(C.ALPHA_WHITE); m7.print("MIKE CHALK");
+    m7.tab(25, 6); m7.vdu(C.ALPHA_WHITE); m7.print("(C) 1983");
+    m7.tab(17, 8); m7.vdu(C.ALPHA_GREEN); m7.print("-".repeat(21));
+    m7.tab(0, 9);  m7.vdu(C.ALPHA_WHITE); m7.print("FOR INFORMATION");
+    m7.tab(1, 10); m7.vdu(C.ALPHA_WHITE); m7.print("ON BBC MICRO");
+    m7.tab(18, 10); m7.vdu(C.ALPHA_CYAN); m7.print("KANSAS CITY SYSTEMS");
+    m7.tab(3, 11); m7.vdu(C.ALPHA_WHITE); m7.print("SOFTWARE");
+    m7.tab(23, 11); m7.vdu(C.ALPHA_CYAN); m7.print("UNIT 3");
+    m7.tab(0, 12); m7.vdu(C.ALPHA_WHITE); m7.print("PLEASE CONTACT");
+    m7.tab(18, 12); m7.vdu(C.ALPHA_CYAN); m7.print("SUTTON SPRINGS WOOD");
+    m7.tab(18, 13); m7.vdu(C.ALPHA_CYAN); m7.print("CHESTERFIELD S445XF");
+    m7.tab(20, 15); m7.vdu(C.ALPHA_CYAN); m7.print("TEL 0246 850357");
+    m7.tab(17, 16); m7.vdu(C.ALPHA_GREEN); m7.print("-".repeat(21));
+    m7.tab(0, 18); m7.vdu(C.ALPHA_RED); m7.print("|".repeat(38));
+    m7.tab(2, 20); m7.vdu(C.ALPHA_WHITE); m7.print("USE Z / X OR ARROWS TO MOVE AND");
+    m7.tab(4, 21); m7.vdu(C.ALPHA_WHITE); m7.print("RETURN OR SPACE TO FIRE LASER");
+    m7.tab(4, 23); m7.vdu(C.ALPHA_GREEN, C.FLASH); m7.print("PRESS RETURN OR K TO START");
+  }
+
+  function loadTetrapodTitle() {
+    m7.cls();
+    m7.printDoubleHeight(1, "      ACORNSOFT   TETRAPOD", { x: 0, fg: 3, bg: 1 });
+    m7.tab(5, 5);  m7.vdu(C.ALPHA_WHITE); m7.print("KEYS:");
+    m7.tab(13, 7); m7.vdu(C.ALPHA_WHITE); m7.print("Z - LEFT");
+    m7.tab(13, 9); m7.vdu(C.ALPHA_WHITE); m7.print("X - RIGHT");
+    m7.tab(10, 11); m7.vdu(C.ALPHA_WHITE); m7.print("SHIFT - THRUST");
+    m7.tab(9, 13); m7.vdu(C.ALPHA_WHITE); m7.print("RETURN - FIRE");
+    m7.tab(13, 15); m7.vdu(C.ALPHA_WHITE); m7.print("S - SOUND");
+    m7.tab(13, 17); m7.vdu(C.ALPHA_WHITE); m7.print("Q - QUIET");
+    m7.tab(9, 19); m7.vdu(C.ALPHA_WHITE); m7.print("ESCAPE - RESTART");
+    m7.tab(14, 21); m7.vdu(C.ALPHA_GREEN); m7.print("Sound on");
+    m7.tab(5, 23); m7.vdu(C.ALPHA_CYAN, C.FLASH); m7.print("Press Space Bar to continue");
+  }
+
+  function loadTestCard() {
+    m7.cls();
+    m7.printDoubleHeight(0, "     SAA5050 TELETEXT TEST CARD", { x: 0, fg: 7, bg: 4 });
+    m7.tab(0, 3);
+    for (let c = 1; c <= 7; c++) { m7.vdu(0x80 | c); m7.print("COL" + c + " "); }
+    m7.tab(0, 5);
+    m7.vdu(C.ALPHA_YELLOW); m7.print("Contiguous Mosaics + Hold Graphics:");
+    m7.tab(0, 6);
+    m7.vdu(C.GFX_CYAN, C.HOLD_GFX);
+    for (let i = 0; i < 16; i++) {
+      m7.vdu(0x20 + i * 2 + 1);
+      if ((i & 3) === 3) m7.vdu(0x90 | ((i % 7) + 1));
+    }
+    m7.tab(0, 8);
+    m7.vdu(C.ALPHA_YELLOW); m7.print("Separated Mosaics:");
+    m7.tab(0, 9);
+    m7.vdu(C.GFX_MAGENTA, C.SEPARATED);
+    for (let i = 0; i < 32; i++) m7.vdu(0x60 + (i & 31));
+    m7.tab(0, 11);
+    m7.vdu(C.ALPHA_CYAN); m7.print("SAA5050 Character Set (0x20..0x7E):");
+    for (let r = 0; r < 3; r++) {
+      m7.tab(1, 13 + r);
+      m7.vdu(C.ALPHA_WHITE);
+      let s = "";
+      for (let k = 0; k < 32; k++) {
+        const ch = 32 + r * 32 + k;
+        if (ch <= 126) s += String.fromCharCode(ch);
+      }
+      m7.print(s);
+    }
+    m7.tab(0, 18);
+    m7.vdu(C.ALPHA_GREEN, C.NEW_BG, C.ALPHA_RED); m7.print(" RED ON GREEN ");
+    m7.vdu(C.ALPHA_YELLOW, C.NEW_BG, C.ALPHA_BLUE); m7.print(" BLUE ON YELLOW ");
+    m7.vdu(C.BLACK_BG);
+    m7.tab(0, 20);
+    m7.vdu(C.ALPHA_WHITE); m7.print("Concealed: "); m7.vdu(C.CONCEAL, C.ALPHA_YELLOW); m7.print("SECRET REVEALED!");
+    m7.tab(0, 22);
+    m7.vdu(C.ALPHA_CYAN, C.FLASH); m7.print("Flashing (1 Hz, 3:1 duty cycle)");
+  }
+
+  function renderCustomText() {
+    const TAGS = {
+      RED: C.ALPHA_RED, GREEN: C.ALPHA_GREEN, YELLOW: C.ALPHA_YELLOW,
+      BLUE: C.ALPHA_BLUE, MAGENTA: C.ALPHA_MAGENTA, CYAN: C.ALPHA_CYAN, WHITE: C.ALPHA_WHITE,
+      FLASH: C.FLASH, STEADY: C.STEADY, NORM: C.NORMAL_HEIGHT, DBL: C.DOUBLE_HEIGHT,
+      GFX_RED: C.GFX_RED, GFX_GREEN: C.GFX_GREEN, GFX_YELLOW: C.GFX_YELLOW,
+      GFX_BLUE: C.GFX_BLUE, GFX_MAGENTA: C.GFX_MAGENTA, GFX_CYAN: C.GFX_CYAN, GFX_WHITE: C.GFX_WHITE,
+      CONCEAL: C.CONCEAL, CONTIG: C.CONTIGUOUS, SEP: C.SEPARATED,
+      BLKBG: C.BLACK_BG, NEWBG: C.NEW_BG, HOLD: C.HOLD_GFX, REL: C.RELEASE_GFX,
+    };
+    const rawLines = document.getElementById("m7Editor").value.split("\n");
+    m7.cls();
+    let row = 1;
+    for (const line of rawLines) {
+      if (row >= 25) break;
+      const isDbl = line.includes("[DBL]");
+      const passes = isDbl ? 2 : 1;
+      for (let p = 0; p < passes && row < 25; p++, row++) {
+        m7.tab(0, row);
+        let i = 0;
+        while (i < line.length && m7.cx < 40) {
+          if (line[i] === "[") {
+            const close = line.indexOf("]", i + 1);
+            if (close !== -1) {
+              const name = line.slice(i + 1, close).toUpperCase();
+              if (TAGS[name] !== undefined) {
+                m7.vdu(TAGS[name]);
+                i = close + 1;
+                continue;
+              }
+            }
+          }
+          m7.vdu(line.charCodeAt(i));
+          i++;
+        }
+      }
+    }
+  }
+
+  const m7PresetMap = { ceefax: loadCeefax, firebird: loadFirebirdTitle, tetrapod: loadTetrapodTitle, testcard: loadTestCard };
+  document.getElementById("m7Presets").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-preset]");
+    if (!btn) return;
+    document.querySelectorAll("#m7Presets button[data-preset]").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    m7PresetMap[btn.dataset.preset]();
+  });
+  document.getElementById("btnReveal").addEventListener("click", (e) => {
+    revealOn = !revealOn;
+    m7.setReveal(revealOn);
+    e.target.textContent = "Reveal: " + (revealOn ? "ON" : "OFF");
+    e.target.classList.toggle("active", revealOn);
+  });
+  document.getElementById("btnRenderCustom").addEventListener("click", () => {
+    document.querySelectorAll("#m7Presets button[data-preset]").forEach((b) => b.classList.remove("active"));
+    renderCustomText();
+  });
+  BBCVideo.attachFullscreen({
+    stage: document.getElementById("m7Stage"),
+    canvas: m7Canvas,
+    button: document.getElementById("btnM7Fs"),
+    aspectRatio: "4 / 3",
+  });
+  loadCeefax();
+  m7.startFlashLoop();
+
+  // ---- BBC Video Bitmap Modes (MODE 0, 1, 2, 4, 5) ----
+  const vidCanvas = document.getElementById("vidCanvas");
+  const vid = new BBCVideo.BbcDisplay(vidCanvas, { mode: 2 });
+
+  // Custom VDU 23 UDG alien sprite (char 128)
+  vid.defineChar(128, [0x18, 0x3C, 0x7E, 0xDB, 0xFF, 0x24, 0x5A, 0xA5]);
+
+  const PHYS_NAMES = [
+    "0 Blk", "1 Red", "2 Grn", "3 Yel", "4 Blu", "5 Mag", "6 Cyn", "7 Wht",
+    "8 Fl-B/W", "9 Fl-R/C", "10 Fl-G/M", "11 Fl-Y/B", "12 Fl-B/Y", "13 Fl-M/G", "14 Fl-C/R", "15 Fl-W/B",
+  ];
+  const PHYS_CSS = [
+    "#000", "#f00", "#0f0", "#ff0", "#00f", "#f0f", "#0ff", "#fff",
+    "linear-gradient(135deg,#000 50%,#fff 50%)",
+    "linear-gradient(135deg,#f00 50%,#0ff 50%)",
+    "linear-gradient(135deg,#0f0 50%,#f0f 50%)",
+    "linear-gradient(135deg,#ff0 50%,#00f 50%)",
+    "linear-gradient(135deg,#00f 50%,#ff0 50%)",
+    "linear-gradient(135deg,#f0f 50%,#0f0 50%)",
+    "linear-gradient(135deg,#0ff 50%,#f00 50%)",
+    "linear-gradient(135deg,#fff 50%,#000 50%)",
+  ];
+
+  function drawBitmapDemoScene() {
+    const s = vid.spec;
+    vid.clear(0);
+    const maxC = s.colours - 1;
+
+    // Header text in BBC OS 8x8 font
+    vid.drawText(`BBC MICRO MODE ${s.mode} (${s.width}x${s.height}, ${s.colours} COL)`, 4, 6, maxC);
+    vid.drawLine(0, 18, s.width - 1, 18, Math.min(2, maxC));
+
+    // Colour bars across top half (shows all logical colours, including 8..15 flash in MODE 2!)
+    const barW = Math.max(4, Math.floor((s.width - 8) / s.colours));
+    for (let c = 0; c < s.colours; c++) {
+      const bx = 4 + c * barW;
+      vid.fillRect(bx, 26, barW - 1, 52, c);
+      if (barW >= 10) {
+        vid.drawText(String(c), bx + 1, 82, maxC);
+      }
+    }
+
+    // Geometric wireframe starburst (Bresenham drawLine in interleaved BBC VRAM)
+    const cx = Math.floor(s.width * 0.28);
+    const cy = 158;
+    const rx = Math.floor(s.width * 0.22);
+    const ry = 46;
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const x1 = Math.round(cx + Math.cos(a) * rx);
+      const y1 = Math.round(cy + Math.sin(a) * ry);
+      vid.drawLine(cx, cy, x1, y1, (i % (s.colours - 1)) + 1);
+    }
+
+    // BBC OS Font + VDU 23 UDG showcase on right half
+    const tx = Math.floor(s.width * 0.54);
+    vid.drawText("OS 8x8 FONT:", tx, 114, Math.min(3, maxC));
+    vid.drawText("ABCDEFGHIJKL", tx, 128, maxC);
+    vid.drawText("0123456789!?", tx, 140, Math.min(2, maxC));
+    vid.drawText("VDU 23 UDG:", tx, 160, Math.min(3, maxC));
+    for (let i = 0; i < 6; i++) {
+      vid.drawChar(String.fromCharCode(128), tx + i * 12, 174, (i % (s.colours - 1)) + 1, -1, 2);
+    }
+
+    if (s.mode === 2) {
+      vid.drawText("FLASH COLOURS 8-15", 8, 224, 11);
+      vid.drawText("HARDWARE ULA FLASH!", 4, 238, 9);
+    } else {
+      vid.drawText("CLICK PALETTE BELOW FOR VDU 19 SWAP", 4, 232, maxC);
+    }
+  }
+
+  function rebuildPaletteUI() {
+    const grid = document.getElementById("palGrid");
+    grid.innerHTML = "";
+    const s = vid.spec;
+    document.getElementById("vidInfo").textContent =
+      `MODE ${s.mode} · ${s.width}×${s.height} · ${s.colours} colours`;
+    document.getElementById("vramStats").textContent =
+      `VRAM: ${(s.vramSize / 1024)} KB (&${s.baseAddr.toString(16).toUpperCase()}–&7FFF) · ${s.bpp} bpp · ${s.cols}×${s.rows} text cells`;
+
+    for (let i = 0; i < s.colours; i++) {
+      const p = vid.palette[i];
+      const slot = document.createElement("button");
+      slot.className = "pal-slot";
+      slot.title = `Logical ${i} -> Physical ${PHYS_NAMES[p]} (click to cycle VDU 19)`;
+      slot.innerHTML = `<span class="swatch" style="background:${PHYS_CSS[p]}"></span><span>L${i}&rarr;${PHYS_NAMES[p]}</span>`;
+      slot.addEventListener("click", () => {
+        vid.setPalette(i, (vid.palette[i] + 1) & 15);
+        rebuildPaletteUI();
+      });
+      grid.appendChild(slot);
+    }
+  }
+
+  document.getElementById("modeButtons").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-mode]");
+    if (!btn) return;
+    document.querySelectorAll("#modeButtons button[data-mode]").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    vid.setMode(Number(btn.dataset.mode));
+    drawBitmapDemoScene();
+    rebuildPaletteUI();
+  });
+
+  document.getElementById("btnResetPal").addEventListener("click", () => {
+    vid.resetPalette();
+    rebuildPaletteUI();
+  });
+
+  drawBitmapDemoScene();
+  rebuildPaletteUI();
+
+  function vidLoop() {
+    vid.render();
+    requestAnimationFrame(vidLoop);
+  }
+  requestAnimationFrame(vidLoop);
+})();
+</script>
+</body>
+</html>

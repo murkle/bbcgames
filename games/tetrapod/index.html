@@ -166,6 +166,7 @@
       <button id="btnPause" title="Pause / Resume (P)">Pause</button>
       <button id="btnCrt" title="Toggle subtle CRT scanlines">CRT: Off</button>
       <button id="btnRestart" title="Restart (Escape)">Restart</button>
+      <button id="btnFullscreen" title="Fullscreen mode (F11)">Fullscreen (F11)</button>
       <a href="../../" style="color:#8b95a7;text-decoration:none;font-size:12px;padding:4px 9px;border:1px solid #2b3242;border-radius:6px;background:#191f2a;">&larr; All Games</a>
     </div>
   </div>
@@ -201,6 +202,8 @@
 </div>
 
 <script src="../../lib/bbc-sound/wasm/bbc_sound_wasm.js"></script>
+<script src="../../lib/bbc-video/bbc_video.js"></script>
+<script src="../../lib/bbc-mode7/bbc_mode7.js"></script>
 <script>
 (() => {
 "use strict";
@@ -272,76 +275,7 @@ for (let d = 0; d < 11; d++) {
 }
 
 // Compact BBC Micro 8x8 bitmap font for HUD/Title/Hi-Score screens (ASCII 32..122)
-const BBC_FONT = {
-  " ": [0,0,0,0,0,0,0,0],
-  "!": [0x18,0x18,0x18,0x18,0x18,0x00,0x18,0x00],
-  "-": [0x00,0x00,0x00,0x7E,0x00,0x00,0x00,0x00],
-  ".": [0x00,0x00,0x00,0x00,0x00,0x18,0x18,0x00],
-  "/": [0x00,0x06,0x0C,0x18,0x30,0x60,0x00,0x00],
-  ":": [0x00,0x00,0x18,0x00,0x00,0x18,0x00,0x00],
-  "0": [0x3C,0x66,0x6E,0x76,0x66,0x66,0x3C,0x00],
-  "1": [0x18,0x38,0x18,0x18,0x18,0x18,0x7E,0x00],
-  "2": [0x3C,0x66,0x06,0x1C,0x30,0x60,0x7E,0x00],
-  "3": [0x3C,0x66,0x06,0x1C,0x06,0x66,0x3C,0x00],
-  "4": [0x0C,0x1C,0x3C,0x6C,0x7E,0x0C,0x0C,0x00],
-  "5": [0x7E,0x60,0x7C,0x06,0x06,0x66,0x3C,0x00],
-  "6": [0x3C,0x60,0x7C,0x66,0x66,0x66,0x3C,0x00],
-  "7": [0x7E,0x06,0x0C,0x18,0x30,0x30,0x30,0x00],
-  "8": [0x3C,0x66,0x66,0x3C,0x66,0x66,0x3C,0x00],
-  "9": [0x3C,0x66,0x66,0x3E,0x06,0x0C,0x38,0x00],
-  "A": [0x18,0x3C,0x66,0x66,0x7E,0x66,0x66,0x00],
-  "B": [0x7C,0x66,0x66,0x7C,0x66,0x66,0x7C,0x00],
-  "C": [0x3C,0x66,0x60,0x60,0x60,0x66,0x3C,0x00],
-  "D": [0x78,0x6C,0x66,0x66,0x66,0x6C,0x78,0x00],
-  "E": [0x7E,0x60,0x60,0x7C,0x60,0x60,0x7E,0x00],
-  "F": [0x7E,0x60,0x60,0x7C,0x60,0x60,0x60,0x00],
-  "G": [0x3C,0x66,0x60,0x6E,0x66,0x66,0x3E,0x00],
-  "H": [0x66,0x66,0x66,0x7E,0x66,0x66,0x66,0x00],
-  "I": [0x3C,0x18,0x18,0x18,0x18,0x18,0x3C,0x00],
-  "J": [0x1E,0x0C,0x0C,0x0C,0x0C,0x6C,0x38,0x00],
-  "K": [0x66,0x6C,0x78,0x70,0x78,0x6C,0x66,0x00],
-  "L": [0x60,0x60,0x60,0x60,0x60,0x60,0x7E,0x00],
-  "M": [0x63,0x77,0x7F,0x6B,0x63,0x63,0x63,0x00],
-  "N": [0x66,0x76,0x7E,0x7E,0x6E,0x66,0x66,0x00],
-  "O": [0x3C,0x66,0x66,0x66,0x66,0x66,0x3C,0x00],
-  "P": [0x7C,0x66,0x66,0x7C,0x60,0x60,0x60,0x00],
-  "Q": [0x3C,0x66,0x66,0x66,0x6A,0x6C,0x36,0x00],
-  "R": [0x7C,0x66,0x66,0x7C,0x6C,0x66,0x66,0x00],
-  "S": [0x3C,0x66,0x60,0x3C,0x06,0x66,0x3C,0x00],
-  "T": [0x7E,0x18,0x18,0x18,0x18,0x18,0x18,0x00],
-  "U": [0x66,0x66,0x66,0x66,0x66,0x66,0x3C,0x00],
-  "V": [0x66,0x66,0x66,0x66,0x66,0x3C,0x18,0x00],
-  "W": [0x63,0x63,0x63,0x6B,0x7F,0x77,0x63,0x00],
-  "X": [0x66,0x66,0x3C,0x18,0x3C,0x66,0x66,0x00],
-  "Y": [0x66,0x66,0x66,0x3C,0x18,0x18,0x18,0x00],
-  "Z": [0x7E,0x06,0x0C,0x18,0x30,0x60,0x7E,0x00],
-  "a": [0x00,0x00,0x3C,0x06,0x3E,0x66,0x3E,0x00],
-  "b": [0x60,0x60,0x7C,0x66,0x66,0x66,0x7C,0x00],
-  "c": [0x00,0x00,0x3C,0x66,0x60,0x66,0x3C,0x00],
-  "d": [0x06,0x06,0x3E,0x66,0x66,0x66,0x3E,0x00],
-  "e": [0x00,0x00,0x3C,0x66,0x7E,0x60,0x3C,0x00],
-  "f": [0x1C,0x30,0x7C,0x30,0x30,0x30,0x30,0x00],
-  "g": [0x00,0x00,0x3E,0x66,0x66,0x3E,0x06,0x3C],
-  "h": [0x60,0x60,0x7C,0x66,0x66,0x66,0x66,0x00],
-  "i": [0x18,0x00,0x38,0x18,0x18,0x18,0x3C,0x00],
-  "j": [0x0C,0x00,0x1C,0x0C,0x0C,0x0C,0x6C,0x38],
-  "k": [0x60,0x60,0x66,0x6C,0x78,0x6C,0x66,0x00],
-  "l": [0x38,0x18,0x18,0x18,0x18,0x18,0x3C,0x00],
-  "m": [0x00,0x00,0x66,0x7F,0x7F,0x6B,0x63,0x00],
-  "n": [0x00,0x00,0x7C,0x66,0x66,0x66,0x66,0x00],
-  "o": [0x00,0x00,0x3C,0x66,0x66,0x66,0x3C,0x00],
-  "p": [0x00,0x00,0x7C,0x66,0x66,0x7C,0x60,0x60],
-  "q": [0x00,0x00,0x3E,0x66,0x66,0x3E,0x06,0x06],
-  "r": [0x00,0x00,0x7C,0x66,0x60,0x60,0x60,0x00],
-  "s": [0x00,0x00,0x3E,0x60,0x3C,0x06,0x7C,0x00],
-  "t": [0x30,0x30,0x7C,0x30,0x30,0x36,0x1C,0x00],
-  "u": [0x00,0x00,0x66,0x66,0x66,0x66,0x3E,0x00],
-  "v": [0x00,0x00,0x66,0x66,0x66,0x3C,0x18,0x00],
-  "w": [0x00,0x00,0x63,0x6B,0x7F,0x7F,0x36,0x00],
-  "x": [0x00,0x00,0x66,0x3C,0x18,0x3C,0x66,0x00],
-  "y": [0x00,0x00,0x66,0x66,0x66,0x3E,0x06,0x3C],
-  "z": [0x00,0x00,0x7E,0x0C,0x18,0x30,0x7E,0x00],
-};
+// Font provided by shared lib/bbc-video/bbc_video.js (BBCVideo.FONT8)
 
 // Fixed-point 8.8 velocity (from InitPage6Data &06B0-&06FF) & bullet spawn offsets (&07B0-&07FF)
 function s8(b) { return b >= 128 ? b - 256 : b; }
@@ -456,8 +390,13 @@ function saveHiScores(list) {
 class TetrapodGame {
   constructor(canvas, sound) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext("2d", { alpha: false });
-    this.img = this.ctx.createImageData(320, 256);
+    this.bbcVideo = new BBCVideo.BbcDisplay(canvas, { mode: 1 });
+    // Exact Acornsoft Tetrapod MODE 1 palette: 0=Black, 1=Red, 2=Green (VDU 19,2,2), 3=White
+    this.bbcVideo.setPalette(0, 0);
+    this.bbcVideo.setPalette(1, 1);
+    this.bbcVideo.setPalette(2, 2);
+    this.bbcVideo.setPalette(3, 7);
+    this.mode7 = new BBCMode7.Mode7Display(canvas);
     this.sound = sound;
 
     this.mode = "title"; // "title" | "playing" | "hiscore"
@@ -1316,83 +1255,26 @@ class TetrapodGame {
   }
 
   // ============================================================================
-  // 4. PIXEL-ACCURATE 320x256 MODE 1 / MODE 7 RENDERER (Zero Flicker)
+  // 4. BBC MICRO MODE 1 (bbc_video.js) & SAA5050 MODE 7 (bbc_mode7.js) RENDERER
   // ============================================================================
-  clearFB(r = 0, g = 0, b = 0) {
-    const d = this.img.data;
-    for (let i = 0; i < d.length; i += 4) {
-      d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = 255;
-    }
-  }
-
-  fillRectFB(x, y, w, h, rgb) {
-    const d = this.img.data;
-    const x0 = Math.max(0, x), y0 = Math.max(0, y);
-    const x1 = Math.min(320, x + w), y1 = Math.min(256, y + h);
-    for (let py = y0; py < y1; py++) {
-      let idx = (py * 320 + x0) * 4;
-      for (let px = x0; px < x1; px++) {
-        d[idx] = rgb[0]; d[idx + 1] = rgb[1]; d[idx + 2] = rgb[2]; d[idx + 3] = 255;
-        idx += 4;
-      }
-    }
-  }
-
-  drawTextFB(str, x, y, rgb, scaleY = 1) {
-    const d = this.img.data;
-    for (let i = 0; i < str.length; i++) {
-      const glyph = BBC_FONT[str[i]] || BBC_FONT[str[i].toUpperCase()] || BBC_FONT[" "];
-      const cx = x + i * 8;
-      for (let row = 0; row < 8; row++) {
-        const bits = glyph[row];
-        if (!bits) continue;
-        for (let sy = 0; sy < scaleY; sy++) {
-          const py = y + row * scaleY + sy;
-          if (py < 0 || py >= 256) continue;
-          for (let col = 0; col < 8; col++) {
-            if (bits & (0x80 >> col)) {
-              const px = cx + col;
-              if (px >= 0 && px < 320) {
-                const idx = (py * 320 + px) * 4;
-                d[idx] = rgb[0]; d[idx + 1] = rgb[1]; d[idx + 2] = rgb[2]; d[idx + 3] = 255;
-              }
-            }
-          }
-        }
-      }
-    }
-  }
-
   drawHudDigitFB(digitIdx, x, y) {
-    const d = this.img.data;
-    const px = HUD_DIGITS[digitIdx];
-    for (let r = 0; r < 7; r++) {
-      const py = y + r;
-      for (let c = 0; c < 8; c++) {
-        const col = px[r * 8 + c];
-        const rgb = PALETTE[col];
-        const idx = (py * 320 + (x + c)) * 4;
-        d[idx] = rgb[0]; d[idx + 1] = rgb[1]; d[idx + 2] = rgb[2]; d[idx + 3] = 255;
-      }
-    }
+    this.bbcVideo.blitIndexed(x, y, 8, 7, HUD_DIGITS[digitIdx], { transparent: -1 });
   }
 
   drawEntityFB(e) {
     const sx = 8 + (e.x >> 7);
     const sy = 16 + (e.y >> 7);
-    const d = this.img.data;
 
     if (e.type === 0) {
-      // 2x2 Bullet: green (colour 2) for player, white (colour 3) for enemy
-      const rgb = (e.flags & 1) ? PALETTE[2] : PALETTE[3];
+      // 2x2 Bullet: green (logical 2) for player, white (logical 3) for enemy
+      const col = (e.flags & 1) ? 2 : 3;
       for (let r = 0; r < 2; r++) {
         const py = sy + r;
         if (py < 16 || py > 251) continue;
         for (let c = 0; c < 2; c++) {
           const px = sx + c;
           if (px < 8 || px > 315) continue;
-          const idx = (py * 320 + px) * 4;
-          d[idx] = rgb[0]; d[idx + 1] = rgb[1]; d[idx + 2] = rgb[2]; d[idx + 3] = 255;
+          this.bbcVideo.setPixel(px, py, col);
         }
       }
       return;
@@ -1402,7 +1284,7 @@ class TetrapodGame {
     let flipY = false, flipX = false, frameIdx = 0;
     if (e.anim & 0x80) {
       frameIdx = e.anim & 0x7F;
-      if (e.type === 5 && frameIdx >= 4) return; // newly spawned explosion (0x84) not drawn until first tick
+      if (e.type === 5 && frameIdx >= 4) return;
     } else {
       const ang = (e.type === 1) ? (e.anim & 0x1F) : (e.angle & 0x1F);
       const xf = ANGLE_XFORM[ang];
@@ -1416,82 +1298,89 @@ class TetrapodGame {
     const sprite = DECODED_FRAMES[baseFrame + frameIdx];
     if (!sprite) return;
 
-    for (let r = 0; r < 12; r++) {
-      const py = sy + r;
-      if (py < 16 || py > 251) continue;
-      const sr = flipY ? (11 - r) : r;
-      for (let c = 0; c < 12; c++) {
-        const sc = flipX ? (11 - c) : c;
-        const col = sprite[sr * 12 + sc];
-        if (col === 0) continue; // transparent background
-        const px = sx + c;
-        if (px < 8 || px > 315) continue;
-        const rgb = PALETTE[col];
-        const idx = (py * 320 + px) * 4;
-        d[idx] = rgb[0]; d[idx + 1] = rgb[1]; d[idx + 2] = rgb[2]; d[idx + 3] = 255;
-      }
-    }
+    this.bbcVideo.blitIndexed(sx, sy, 12, 12, sprite, {
+      transparent: 0,
+      flipX,
+      flipY,
+      clipX0: 8,
+      clipY0: 16,
+      clipX1: 316,
+      clipY1: 252,
+    });
   }
 
   renderTitle() {
-    this.clearFB(0, 0, 0);
-    // Authentic MODE 7 style double-height banner
-    this.fillRectFB(0, 8, 320, 22, [200, 0, 0]);
-    this.drawTextFB("ACORNSOFT   TETRAPOD", 80, 11, [255, 255, 0], 2);
+    const m7 = this.mode7;
+    const C = BBCMode7.CTRL;
+    m7.cls();
 
-    this.drawTextFB("KEYS:", 48, 56, [255, 255, 255]);
-    this.drawTextFB("Z - LEFT", 120, 72, [255, 255, 255]);
-    this.drawTextFB("X - RIGHT", 120, 88, [255, 255, 255]);
-    this.drawTextFB("SHIFT - THRUST", 96, 104, [255, 255, 255]);
-    this.drawTextFB("RETURN - FIRE", 88, 120, [255, 255, 255]);
-    this.drawTextFB("S - SOUND", 120, 136, [255, 255, 255]);
-    this.drawTextFB("Q - QUIET", 120, 152, [255, 255, 255]);
-    this.drawTextFB("ESCAPE - RESTART", 88, 168, [255, 255, 255]);
+    // Authentic BBC Micro MODE 7 double-height yellow on red banner
+    m7.printDoubleHeight(1, "      ACORNSOFT   TETRAPOD", { x: 0, fg: 3, bg: 1 });
 
-    const sndMsg = this.sound.enabled ? "Sound on " : "Sound off";
-    this.drawTextFB(sndMsg, 124, 194, this.sound.enabled ? [0, 255, 0] : [255, 80, 80]);
+    m7.tab(5, 5);  m7.vdu(C.ALPHA_WHITE); m7.print("KEYS:");
+    m7.tab(13, 7); m7.vdu(C.ALPHA_WHITE); m7.print("Z - LEFT");
+    m7.tab(13, 9); m7.vdu(C.ALPHA_WHITE); m7.print("X - RIGHT");
+    m7.tab(10, 11); m7.vdu(C.ALPHA_WHITE); m7.print("SHIFT - THRUST");
+    m7.tab(9, 13); m7.vdu(C.ALPHA_WHITE); m7.print("RETURN - FIRE");
+    m7.tab(13, 15); m7.vdu(C.ALPHA_WHITE); m7.print("S - SOUND");
+    m7.tab(13, 17); m7.vdu(C.ALPHA_WHITE); m7.print("Q - QUIET");
+    m7.tab(9, 19); m7.vdu(C.ALPHA_WHITE); m7.print("ESCAPE - RESTART");
 
-    const blink = (Math.floor(performance.now() / 450) % 2) === 0;
-    if (blink) {
-      this.drawTextFB("Press Space Bar to continue", 52, 224, [0, 255, 255]);
-    }
-    this.ctx.putImageData(this.img, 0, 0);
+    m7.tab(14, 21);
+    m7.vdu(this.sound.enabled ? C.ALPHA_GREEN : C.ALPHA_RED);
+    m7.print(this.sound.enabled ? "Sound on " : "Sound off");
+
+    m7.tab(5, 23);
+    m7.vdu(C.ALPHA_CYAN, C.FLASH);
+    m7.print("Press Space Bar to continue");
+
+    m7.render();
   }
 
   renderHiScores() {
-    this.clearFB(0, 0, 0);
-    this.fillRectFB(0, 8, 320, 22, [200, 0, 0]);
-    this.drawTextFB("S C O R E S  T O  C H A S E", 52, 11, [255, 255, 0], 2);
+    const m7 = this.mode7;
+    const C = BBCMode7.CTRL;
+    m7.cls();
+
+    m7.printDoubleHeight(1, "   S C O R E S  T O  C H A S E", { x: 0, fg: 3, bg: 1 });
 
     for (let i = 0; i < 8; i++) {
       const entry = this.hiScores[i];
-      const y = 52 + i * 18;
+      const row = 5 + i * 2;
       const sc = String(entry.score).padStart(5, " ");
       const isEditing = (i === this.hiEntryIdx);
-      const nameStr = isEditing ? (this.hiTypedName + ((Math.floor(performance.now() / 350) % 2) ? "_" : " ")) : entry.name;
-      const col = isEditing ? [0, 255, 255] : [255, 255, 255];
-      this.drawTextFB(`${i + 1}. ${sc} ${nameStr}`, 56, y, col);
+      const nameStr = isEditing
+        ? (this.hiTypedName + ((Math.floor(performance.now() / 350) % 2) ? "_" : " "))
+        : entry.name;
+      m7.tab(6, row);
+      m7.vdu(isEditing ? C.ALPHA_CYAN : C.ALPHA_WHITE);
+      m7.print(`${i + 1}. ${sc}  ${nameStr}`);
     }
 
     if (this.hiEntryIdx < 8) {
-      this.drawTextFB("Congratulations! Please enter your name", 4, 212, [255, 255, 0]);
+      m7.tab(0, 22);
+      m7.vdu(C.ALPHA_YELLOW);
+      m7.print("Congratulations! Please enter your name");
     } else {
-      const blink = (Math.floor(performance.now() / 450) % 2) === 0;
-      if (blink) this.drawTextFB("Press Space Bar to continue", 52, 224, [0, 255, 255]);
+      m7.tab(5, 23);
+      m7.vdu(C.ALPHA_CYAN, C.FLASH);
+      m7.print("Press Space Bar to continue");
     }
-    this.ctx.putImageData(this.img, 0, 0);
+
+    m7.render();
   }
 
   renderGame() {
-    this.clearFB(0, 0, 0);
+    const v = this.bbcVideo;
+    v.clear(0);
 
     // Exact MODE 1 green border frame (x:4..319, y:12..255) & black interior (x:8..315, y:16..251)
-    this.fillRectFB(4, 12, 316, 244, PALETTE[2]);
-    this.fillRectFB(8, 16, 308, 236, PALETTE[0]);
+    v.fillRect(4, 12, 316, 244, 2);
+    v.fillRect(8, 16, 308, 236, 0);
 
     // HUD text bar (exact positions from VduMsgGameHud)
     const hiStr = String(Math.max(this.score, this.hiScores[0].score)).padStart(5, " ");
-    this.drawTextFB("SCORE     0  LIVES      HI-SCORE " + hiStr, 8, 1, PALETTE[3]);
+    v.drawText("SCORE     0  LIVES      HI-SCORE " + hiStr, 8, 1, 3);
 
     // Score custom digits at x = 56, 64, 72, 80 (y = 1) with leading-zero suppression (FIX #7)
     const sVal = Math.floor(this.score / 10) % 10000;
@@ -1523,13 +1412,13 @@ class TetrapodGame {
     }
 
     if (this.paused) {
-      this.fillRectFB(104, 114, 112, 24, [0, 0, 0]);
-      this.fillRectFB(105, 115, 110, 22, PALETTE[2]);
-      this.fillRectFB(107, 117, 106, 18, [0, 0, 0]);
-      this.drawTextFB("PAUSED", 136, 122, PALETTE[3]);
+      v.fillRect(104, 114, 112, 24, 0);
+      v.fillRect(105, 115, 110, 22, 2);
+      v.fillRect(107, 117, 106, 18, 0);
+      v.drawText("PAUSED", 136, 122, 3);
     }
 
-    this.ctx.putImageData(this.img, 0, 0);
+    v.render();
   }
 
   render() {
@@ -1548,9 +1437,11 @@ const btnSound = document.getElementById("btnSound");
 const btnPause = document.getElementById("btnPause");
 const btnCrt = document.getElementById("btnCrt");
 const btnRestart = document.getElementById("btnRestart");
+const btnFullscreen = document.getElementById("btnFullscreen");
 
 const sound = new BbcSoundChip();
 const game = new TetrapodGame(canvas, sound);
+BBCVideo.attachFullscreen({ stage: bezel, canvas, button: btnFullscreen, aspectRatio: "5 / 4" });
 
 function syncSoundBtn() {
   btnSound.textContent = sound.enabled ? "Sound: On" : "Sound: Off";
