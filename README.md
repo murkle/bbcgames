@@ -28,7 +28,9 @@ bbcgames/
 │   │   ├── index.html            # Acornsoft Tetrapod (all 9 fixes from murkle/AcornsoftTetrapod)
 │   │   └── README.md             # Bug-fix notes & link to 6502 disassembly
 │   └── galactic-firebird/
-│       └── index.html            # Galactic Firebird V2 (MODE 2 + Pixel ML Pilot + J2Wasm audio)
+│       ├── index.html            # Galactic Firebird V2 (MODE 2 + Pixel ML Pilot + J2Wasm audio)
+│       ├── GalacticFirebirdV2.asm # Reconstructed 6502 source (BBC 6502 Web Assembler v2.0+)
+│       └── README.md             # Source & port notes
 ├── demos/
 │   └── bbc-sound/
 │       ├── index.html            # Sound & Speech Demo (Pure JS)
