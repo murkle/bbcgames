@@ -1,0 +1,1730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Acornsoft Tetrapod (BBC Micro, 1984) — JavaScript Port</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230c0e13'/%3E%3Crect x='2' y='4' width='2.5' height='8' rx='1' fill='%23ff5566'/%3E%3Crect x='5.5' y='4' width='2.5' height='8' rx='1' fill='%23ffb833'/%3E%3Crect x='9' y='4' width='2.5' height='8' rx='1' fill='%2344e58a'/%3E%3Crect x='12.5' y='4' width='2.5' height='8' rx='1' fill='%2338e4ff'/%3E%3C/svg%3E">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #0b0d10;
+    color: #e4e7ec;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .wrap {
+    width: 100%;
+    max-width: 780px;
+    padding: 12px 14px 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .topbar {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    background: #141820;
+    border: 1px solid #262d3a;
+    border-radius: 8px;
+    font-size: 12px;
+  }
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .brand strong {
+    color: #f4f6f8;
+    font-size: 14px;
+    letter-spacing: 0.06em;
+  }
+  .brand span {
+    color: #8b95a7;
+    font-size: 12px;
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  button {
+    appearance: none;
+    background: #1e2430;
+    color: #e4e7ec;
+    border: 1px solid #333d4f;
+    border-radius: 5px;
+    padding: 5px 10px;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  button:hover { background: #293242; border-color: #4a5870; }
+  button:active { background: #171c26; }
+  button.active { background: #1d3a28; border-color: #2f7d4d; color: #b8f5cd; }
+
+  .bezel {
+    position: relative;
+    width: 100%;
+    max-width: 720px;
+    background: #000;
+    border: 10px solid #181c24;
+    border-radius: 10px;
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.7), inset 0 0 0 1px #2b3240;
+    overflow: hidden;
+    aspect-ratio: 4 / 3;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    background: #000;
+  }
+  .scanlines {
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0) 0px,
+      rgba(0, 0, 0, 0) 2px,
+      rgba(0, 0, 0, 0.24) 2px,
+      rgba(0, 0, 0, 0.24) 4px
+    );
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .bezel.crt .scanlines { opacity: 1; }
+
+  .footer {
+    width: 100%;
+    max-width: 720px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px 14px;
+    font-size: 12px;
+    color: #939db0;
+    padding: 0 2px;
+  }
+  .keys kbd {
+    display: inline-block;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: #1a1f29;
+    border: 1px solid #30394a;
+    color: #dde2eb;
+    font-size: 11px;
+  }
+  .touchbar {
+    display: none;
+    width: 100%;
+    max-width: 720px;
+    gap: 8px;
+    justify-content: space-between;
+  }
+  .touch-group { display: flex; gap: 8px; }
+  .touch-btn {
+    min-width: 58px;
+    min-height: 46px;
+    font-size: 13px;
+    font-weight: 600;
+    touch-action: none;
+  }
+  @media (hover: none) and (pointer: coarse) {
+    .touchbar { display: flex; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand">
+      <strong>ACORNSOFT TETRAPOD</strong>
+      <span>BBC Micro (1984) &middot; MODE 1 320&times;256</span>
+    </div>
+    <div class="controls">
+      <button id="btnSound" class="active" title="Toggle BBC Micro SN76489 sound (S/Q)">Sound: On</button>
+      <button id="btnPause" title="Pause / Resume (P)">Pause</button>
+      <button id="btnCrt" title="Toggle subtle CRT scanlines">CRT: Off</button>
+      <button id="btnRestart" title="Restart (Escape)">Restart</button>
+      <a href="../../" style="color:#8b95a7;text-decoration:none;font-size:12px;padding:4px 9px;border:1px solid #2b3242;border-radius:6px;background:#191f2a;">&larr; All Games</a>
+    </div>
+  </div>
+
+  <div class="bezel" id="bezel">
+    <canvas id="screen" width="320" height="256" tabindex="0"></canvas>
+    <div class="scanlines"></div>
+  </div>
+
+  <div class="touchbar" aria-label="Touch controls">
+    <div class="touch-group">
+      <button class="touch-btn" data-key="left">&larr;</button>
+      <button class="touch-btn" data-key="right">&rarr;</button>
+    </div>
+    <div class="touch-group">
+      <button class="touch-btn" data-key="thrust">THRUST</button>
+      <button class="touch-btn" data-key="fire">FIRE</button>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div class="keys">
+      <kbd>Z</kbd>/<kbd>A</kbd>/<kbd>&larr;</kbd> Left &nbsp;
+      <kbd>X</kbd>/<kbd>D</kbd>/<kbd>&rarr;</kbd> Right &nbsp;
+      <kbd>Shift</kbd>/<kbd>W</kbd>/<kbd>&uarr;</kbd> Thrust &nbsp;
+      <kbd>Enter</kbd>/<kbd>Space</kbd>/<kbd>Click</kbd> Fire &nbsp;
+      <kbd>S</kbd>/<kbd>Q</kbd> Sound &nbsp;
+      <kbd>P</kbd> Pause &nbsp;
+      <kbd>Esc</kbd> Restart
+    </div>
+    <div id="statusText">Wave 1 &middot; 44.4 Hz authentic tick</div>
+  </div>
+</div>
+
+<script src="../../lib/bbc-sound/wasm/bbc_sound_wasm.js"></script>
+<script>
+(() => {
+"use strict";
+
+// ============================================================================
+// 1. AUTHENTIC 1984 BBC MICRO BINARY TABLES (extracted directly from TETRA?)
+// ============================================================================
+function decodeB64(str) {
+  const bin = atob(str);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+// SpriteBankType1..8 (&1600-&1BC3, 1476 bytes, 36 bytes per 12x12 MODE 1 frame)
+const SPRITE_BYTES = decodeB64(
+  "APMAM/PAc/Pic/Pi8/Pz8/Pz8/Pz8/Pzc/Pic/PiM/PAAPMAAPkAMfnIcfnoc/Pi8/Pz8/Pz8/Pz8/PzdvbmdvbmMvbEAPYAAPwAMPzMcfnscfno8/P58/Pz9/Pz9vbzdvbmdP7mMPzMAPwAAPYAMP7Ecfzucfjs8/n49/P59vPz/vbzdP7mcPzuMfjMAPkAAPMAMPfAcP7icfzu8/j89/P8/vPx/P/zcPzmc/zuM/HMAPMAAPEAMPfIcP/gc/zi9/j//vH8/Pf48P7xc/zmd/DuMvPMAPcAAPAAMPPMcP/oc/7g//D3/PH/8P/88/7wd/jidvDuMPfMAP8AAPAAMPDMcf/ud//g/vDw8PD/8f/////wdvDgcPDuMf/MAP8AAPAAMPDAd//ud//u8PDw8PDw////////cPDgcPDgM//MAP8AAAAAwAAA8DOIMOYAEMAA/+AAAHD/ADDDAHbDEdzhAAF4AAEswAAA4AAAcAAAMPeIEMCIM+CI7nCIADDDADLDAHbhAEV4AEUsYEQAYEQAMEQAMMREEMBEEeDMM3CIIjDDIjLDADLhACN4ACMswCIA4CIAcGYAMMQAEMAAEeB3EXDMETDDEf7DABDhAAF4AAEsAAAAM4gAd+4Ad88I/w8Ozw8Pzw8P/w8Od88Id+4AM4gAAAAAEQAAM8wAd/8A/88I7w8Mjw8Ozw8P7w8P/48Md+4AMwAAAAAAEcwAM+4Ad/8A//+Izw8Mzw8M7w8O/w8P/48Pd88OAAAAAAAAAO4AM/8Ad/8AZ/+Izw8I7w8M7w8M/w8O/48OEY8OAAAAAAAAAP8AM/8Ad/+IZz+I7w8I7w8M/w8M/w8OMw8OAAcOAAEMAAAAAP+IM/+Id3+IZx/M/w/M/w8M/w8Mdw8MEQ8MAAcMAAEMAAAAEf+IM//Mdz/M/x/M/w/M/w9Mdw8MMw8MEQ8MAA8MAAMMAAEIEf+IM7/Md5/u/w/udw/Mdw9MIw9MIw8IAQ8IAA8IAAcAAAMAAP8AM//Md5/ud5/udw/uMw/MIw9MAQ8IAQ8IAA8AAA8AAAYAAAAAAAAAAAAAAAAAAAYAAA8AAA8AAAYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8AAWkIAfAIAfAIAWkIAA8AAAAAAAAAAAAAAAAAAGAAEPCAMP/AMf/Icf/ocf/oMf/IMP/AEPCAAGAAAAAAAP8AM//Md//ud//u////////////////d//ud//uM//MAP8AAAAAAwwAAw8AIw8Md/Dg//jw//jwd/DgIw8MAw8AAwwAAAAAAQgAAQ4AAQ8Adw8I//CE//jgd/jwdvDwBw/gBw8IAwgAAAAAAAwAAA4AMw8A/48I/+kMd/jCd/DgB/DwDx7wBw9IAAAAAAAAAAYAAA8Ad48Id8sId+kMd/gMFvDCD3jgDzzgAw/gAAAAAAAAAAMAM48Id48Id8sId+0MFvgMD/CED3jCBzzgAB7gAAHAAAAAAAEIM88IM88MM+0MN+0MHvAMD/CEB3iEAzzAADzAABLAAAAAEYgIEe8MM+8MM+8MH/wMD/AMB/AMA3iEAXiEAHjAADSAABCAAMwAEf8MEf8OH/4OD/YOB/AMB/AMA/AMAfCEAHiAAHCAADAAAGYAAP8AF/+OB/8OB/YOB/AOA/AMA/AMAfAIAfAIAPAAAGAAYA9gQw8sN7+OLq6PP7+PDw8PHlAPBqAORw8uRA8iRAB37gAAYA9gQw8sF9/OH1dHH9/PDw8PD6CHB1AGRw8uRA8i7gAiAAB3BgAGF5+OBgYGAPAAMPDAcPDgPz8/Pz8/Pz8/cPDgMPDAAPAAJgBGNw/OJmZGAPAAMPDAcPDgn5+fn5+fn5+fcPDgMPDAAPAAZgBmZ29uZmZmAPAAMPDAcPDgz8/Pz8/Pz8/PcPDgMPDAAPAARgAmR/8uRgYmAPAAMPDAcPDgb29vb29vb29vcPDgMPDAAPAA"
+);
+const TABLE_1BC4 = decodeB64("EA8ODQwLCgkMDQ0ODg8PEBAQERESEhMTFBcWFRQTEhE=");
+const ANGLE_XFORM = decodeB64("AAQIDBAUGBwgHhoWEg4KBgIHCw8TFxsfIR0ZFRENCQU=");
+const ATAN_TABLE = decodeB64("GBgYFxcXFxcXFxYWFhYWFhYVFRUVFRUVFRUUFBQUFBQU");
+const PAGE7_DATA = decodeB64("M2Zmd3dmMwDMZu7uZmbMABEzEREREXcAiIiIiIiI7gAzZgAAETN3AMxmZsyIAO4AM2YAEQBmMwDMZmbMZmbMAAARM2Z3AAAAzMzMzO7MzAB3ZncAAGYzAO4AzGZmZswAETNmd2ZmMwDMAADMZmbMAHcAABEzMzMA7mbMiAAAAAAzZmYzZmYzAMxmZsxmZswAM2ZmMwAAMwDMZmbuZsyIAAAAAAAAAAAAAAAAAAAAAACAxPwcGOeB4ADggecYHPzEgDsD5OgZfyAAIH8Z6OQDO3/E/BwY54HgAgMEBgcHCAgJCAgHBwYEAwIBAP79/fz8/Pz8/f3+AAECAwQGBwcICA==");
+const PAGE6_DATA = decodeB64("ACNFZICWp7G1saeWgGRFIwDdu5yAallPS09ZaoGcu90AI0Vkf5ansQAAAAAAAAAAAAAAAAAAAAAA////////////////////AAAAAAAAAAA=");
+
+// Base offsets inside SPRITE_BYTES (&1600 = 0)
+const SPRITE_BANK_OFF = [0, 0x000, 0x144, 0x000, 0x1D4, 0x318, 0x3A8, 0x4EC, 0x534];
+
+// Authentic BBC Micro MODE 1 palette (after VDU 19,2,2,0,0,0)
+const PALETTE = [
+  [0, 0, 0],       // 0: Black
+  [255, 0, 0],     // 1: Red
+  [0, 255, 0],     // 2: Green
+  [255, 255, 255], // 3: White
+];
+const PALETTE_CSS = ["#000000", "#ff0000", "#00ff00", "#ffffff"];
+
+// Pre-decode all 41 sprite frames into 12x12 arrays of palette indices (0..3)
+const TOTAL_SPRITE_FRAMES = SPRITE_BYTES.length / 36;
+const DECODED_FRAMES = [];
+for (let f = 0; f < TOTAL_SPRITE_FRAMES; f++) {
+  const px = new Uint8Array(144);
+  const base = f * 36;
+  for (let row = 0; row < 12; row++) {
+    for (let col = 0; col < 3; col++) {
+      const b = SPRITE_BYTES[base + row * 3 + col];
+      for (let bit = 3; bit >= 0; bit--) {
+        const c = (((b >> (bit + 4)) & 1) << 1) | ((b >> bit) & 1);
+        px[row * 12 + col * 4 + (3 - bit)] = c;
+      }
+    }
+  }
+  DECODED_FRAMES.push(px);
+}
+
+// Pre-decode custom 8x7 HUD digit glyphs (0..9 and 10=blank) from PAGE7_DATA (&0700..&07AF)
+const HUD_DIGITS = [];
+for (let d = 0; d < 11; d++) {
+  const px = new Uint8Array(56); // 8x7
+  const base = d * 16;
+  for (let r = 0; r < 7; r++) {
+    const bL = PAGE7_DATA[base + r];
+    const bR = PAGE7_DATA[base + 8 + r];
+    for (let bit = 3; bit >= 0; bit--) {
+      px[r * 8 + (3 - bit)] = (((bL >> (bit + 4)) & 1) << 1) | ((bL >> bit) & 1);
+      px[r * 8 + 4 + (3 - bit)] = (((bR >> (bit + 4)) & 1) << 1) | ((bR >> bit) & 1);
+    }
+  }
+  HUD_DIGITS.push(px);
+}
+
+// Compact BBC Micro 8x8 bitmap font for HUD/Title/Hi-Score screens (ASCII 32..122)
+const BBC_FONT = {
+  " ": [0,0,0,0,0,0,0,0],
+  "!": [0x18,0x18,0x18,0x18,0x18,0x00,0x18,0x00],
+  "-": [0x00,0x00,0x00,0x7E,0x00,0x00,0x00,0x00],
+  ".": [0x00,0x00,0x00,0x00,0x00,0x18,0x18,0x00],
+  "/": [0x00,0x06,0x0C,0x18,0x30,0x60,0x00,0x00],
+  ":": [0x00,0x00,0x18,0x00,0x00,0x18,0x00,0x00],
+  "0": [0x3C,0x66,0x6E,0x76,0x66,0x66,0x3C,0x00],
+  "1": [0x18,0x38,0x18,0x18,0x18,0x18,0x7E,0x00],
+  "2": [0x3C,0x66,0x06,0x1C,0x30,0x60,0x7E,0x00],
+  "3": [0x3C,0x66,0x06,0x1C,0x06,0x66,0x3C,0x00],
+  "4": [0x0C,0x1C,0x3C,0x6C,0x7E,0x0C,0x0C,0x00],
+  "5": [0x7E,0x60,0x7C,0x06,0x06,0x66,0x3C,0x00],
+  "6": [0x3C,0x60,0x7C,0x66,0x66,0x66,0x3C,0x00],
+  "7": [0x7E,0x06,0x0C,0x18,0x30,0x30,0x30,0x00],
+  "8": [0x3C,0x66,0x66,0x3C,0x66,0x66,0x3C,0x00],
+  "9": [0x3C,0x66,0x66,0x3E,0x06,0x0C,0x38,0x00],
+  "A": [0x18,0x3C,0x66,0x66,0x7E,0x66,0x66,0x00],
+  "B": [0x7C,0x66,0x66,0x7C,0x66,0x66,0x7C,0x00],
+  "C": [0x3C,0x66,0x60,0x60,0x60,0x66,0x3C,0x00],
+  "D": [0x78,0x6C,0x66,0x66,0x66,0x6C,0x78,0x00],
+  "E": [0x7E,0x60,0x60,0x7C,0x60,0x60,0x7E,0x00],
+  "F": [0x7E,0x60,0x60,0x7C,0x60,0x60,0x60,0x00],
+  "G": [0x3C,0x66,0x60,0x6E,0x66,0x66,0x3E,0x00],
+  "H": [0x66,0x66,0x66,0x7E,0x66,0x66,0x66,0x00],
+  "I": [0x3C,0x18,0x18,0x18,0x18,0x18,0x3C,0x00],
+  "J": [0x1E,0x0C,0x0C,0x0C,0x0C,0x6C,0x38,0x00],
+  "K": [0x66,0x6C,0x78,0x70,0x78,0x6C,0x66,0x00],
+  "L": [0x60,0x60,0x60,0x60,0x60,0x60,0x7E,0x00],
+  "M": [0x63,0x77,0x7F,0x6B,0x63,0x63,0x63,0x00],
+  "N": [0x66,0x76,0x7E,0x7E,0x6E,0x66,0x66,0x00],
+  "O": [0x3C,0x66,0x66,0x66,0x66,0x66,0x3C,0x00],
+  "P": [0x7C,0x66,0x66,0x7C,0x60,0x60,0x60,0x00],
+  "Q": [0x3C,0x66,0x66,0x66,0x6A,0x6C,0x36,0x00],
+  "R": [0x7C,0x66,0x66,0x7C,0x6C,0x66,0x66,0x00],
+  "S": [0x3C,0x66,0x60,0x3C,0x06,0x66,0x3C,0x00],
+  "T": [0x7E,0x18,0x18,0x18,0x18,0x18,0x18,0x00],
+  "U": [0x66,0x66,0x66,0x66,0x66,0x66,0x3C,0x00],
+  "V": [0x66,0x66,0x66,0x66,0x66,0x3C,0x18,0x00],
+  "W": [0x63,0x63,0x63,0x6B,0x7F,0x77,0x63,0x00],
+  "X": [0x66,0x66,0x3C,0x18,0x3C,0x66,0x66,0x00],
+  "Y": [0x66,0x66,0x66,0x3C,0x18,0x18,0x18,0x00],
+  "Z": [0x7E,0x06,0x0C,0x18,0x30,0x60,0x7E,0x00],
+  "a": [0x00,0x00,0x3C,0x06,0x3E,0x66,0x3E,0x00],
+  "b": [0x60,0x60,0x7C,0x66,0x66,0x66,0x7C,0x00],
+  "c": [0x00,0x00,0x3C,0x66,0x60,0x66,0x3C,0x00],
+  "d": [0x06,0x06,0x3E,0x66,0x66,0x66,0x3E,0x00],
+  "e": [0x00,0x00,0x3C,0x66,0x7E,0x60,0x3C,0x00],
+  "f": [0x1C,0x30,0x7C,0x30,0x30,0x30,0x30,0x00],
+  "g": [0x00,0x00,0x3E,0x66,0x66,0x3E,0x06,0x3C],
+  "h": [0x60,0x60,0x7C,0x66,0x66,0x66,0x66,0x00],
+  "i": [0x18,0x00,0x38,0x18,0x18,0x18,0x3C,0x00],
+  "j": [0x0C,0x00,0x1C,0x0C,0x0C,0x0C,0x6C,0x38],
+  "k": [0x60,0x60,0x66,0x6C,0x78,0x6C,0x66,0x00],
+  "l": [0x38,0x18,0x18,0x18,0x18,0x18,0x3C,0x00],
+  "m": [0x00,0x00,0x66,0x7F,0x7F,0x6B,0x63,0x00],
+  "n": [0x00,0x00,0x7C,0x66,0x66,0x66,0x66,0x00],
+  "o": [0x00,0x00,0x3C,0x66,0x66,0x66,0x3C,0x00],
+  "p": [0x00,0x00,0x7C,0x66,0x66,0x7C,0x60,0x60],
+  "q": [0x00,0x00,0x3E,0x66,0x66,0x3E,0x06,0x06],
+  "r": [0x00,0x00,0x7C,0x66,0x60,0x60,0x60,0x00],
+  "s": [0x00,0x00,0x3E,0x60,0x3C,0x06,0x7C,0x00],
+  "t": [0x30,0x30,0x7C,0x30,0x30,0x36,0x1C,0x00],
+  "u": [0x00,0x00,0x66,0x66,0x66,0x66,0x3E,0x00],
+  "v": [0x00,0x00,0x66,0x66,0x66,0x3C,0x18,0x00],
+  "w": [0x00,0x00,0x63,0x6B,0x7F,0x7F,0x36,0x00],
+  "x": [0x00,0x00,0x66,0x3C,0x18,0x3C,0x66,0x00],
+  "y": [0x00,0x00,0x66,0x66,0x66,0x3E,0x06,0x3C],
+  "z": [0x00,0x00,0x7E,0x0C,0x18,0x30,0x7E,0x00],
+};
+
+// Fixed-point 8.8 velocity (from InitPage6Data &06B0-&06FF) & bullet spawn offsets (&07B0-&07FF)
+function s8(b) { return b >= 128 ? b - 256 : b; }
+const VEL_DX = new Int32Array(32); // 8.8 signed fixed-point (units * 256)
+const VEL_DY = new Int32Array(32);
+const SPAWN_DX = new Int32Array(32);
+const SPAWN_DY = new Int32Array(32);
+for (let a = 0; a < 32; a++) {
+  VEL_DY[a] = (s8(PAGE6_DATA[0x28 + a]) << 8) + PAGE6_DATA[a];
+  VEL_DX[a] = (s8(PAGE6_DATA[0x30 + a]) << 8) + PAGE6_DATA[8 + a];
+  SPAWN_DY[a] = (s8(PAGE7_DATA[0xD8 + a]) << 8) + PAGE7_DATA[0xB0 + a];
+  SPAWN_DX[a] = (s8(PAGE7_DATA[0xE0 + a]) << 8) + PAGE7_DATA[0xB8 + a];
+}
+
+// ============================================================================
+// 2. BBC MICRO SOUND (powered by bbc_sound.js: 500 kHz SN76489 + MOS Engine)
+// ============================================================================
+// Exact ENVELOPE 1..10 definitions from Acornsoft Tetrapod loader:
+// [N, T, PI1, PI2, PI3, PN1, PN2, PN3, AA, AD, AS, AR, ALA, ALD]
+const ENVELOPES = [
+  [1,  1,  1,  1, 63,  1, 64,  1,  40,  0,  0,  0,  40,   0],
+  [2,  1,  1,  1, 58,  1, 59,  1,  54,  0,  0,  0,  54,   0],
+  [3,  1,  1,  1, 53,  1, 54,  1,  68,  0,  0,  0,  68,   0],
+  [4,  1,  1,  1, 48,  1, 49,  1,  83,  0,  0,  0,  83,   0],
+  [5,  1,  1,  1, 43,  1, 44,  1,  97,  0,  0,  0,  97,   0],
+  [6,  1,  1,  1, 38,  1, 39,  1, 111,  0,  0,  0, 111,   0],
+  [7,  1,  1,  1, 33,  1, 34,  1, 126,  0,  0,  0, 126,   0],
+  [8,  1,  0,  0,  0,  0,  0,  0, 126, -2, -1, -1, 126, 106],
+  [9,  1, -4, -3, -2, 12, 12, 12, 126, -4, -2, -1, 126,  86],
+  [10, 1, -1,  1, -1,  3,  6,  3,   4, -1, -3, -1, 124,  93],
+];
+
+class BbcSoundChip {
+  constructor() {
+    this.enabled = true;
+    this.bbc = new BBCSound.BBCSoundEngine({
+      output: "board",
+      board: "bbc",
+      masterGain: 1.5,
+    });
+    for (const env of ENVELOPES) {
+      this.bbc.defineEnvelope(...env);
+    }
+  }
+
+  init() {
+    if (this.enabled) {
+      this.bbc.start();
+    }
+  }
+
+  setEnabled(on) {
+    this.enabled = !!on;
+    this.bbc.setMuted(!this.enabled);
+    if (!this.enabled) {
+      this.bbc.silence();
+    } else {
+      this.bbc.start();
+    }
+  }
+
+  silenceAll() {
+    this.bbc.silence();
+  }
+
+  // Matches BBC OSWORD 7 (SOUND chan, ampOrEnv, pitch, duration)
+  sound(chanByte, envOrAmp, pitch, durTicks) {
+    if (envOrAmp === 0) {
+      this.bbc.flush(chanByte & 3);
+      return;
+    }
+    if (!this.enabled) return;
+    this.bbc.start();
+    this.bbc.sound(chanByte, envOrAmp, pitch & 0xFF, durTicks);
+  }
+
+  playPreset(presetX) {
+    if (presetX === 0x03) this.sound(0x10, 8, 6, 12);         // Explosion (Noise)
+    else if (presetX === 0x07) this.sound(0x11, 9, 160, 7);   // Laser Fire
+    else if (presetX === 0x0B) this.sound(0x12, 10, 230, 19); // Pod hatches into Lizard
+    else if (presetX === 0x0F) this.sound(0x12, 10, 3, 19);   // Lizard reverts to Pod
+    else if (presetX === 0x13) this.sound(0x13, 0, 0, 0);     // Silence Channel 3
+  }
+
+  playKillDrone(killCount) {
+    const env = Math.max(1, Math.min(7, killCount));
+    this.sound(0x13, env, (killCount * 2) & 0xFF, 0xFF);
+  }
+}
+
+// ============================================================================
+// 3. TETRAPOD GAME ENGINE (Faithful 1:1 port of AcornsoftTetrapod.asm)
+// ============================================================================
+const TICK_MS = 22.528; // Exact User VIA Timer 1 period (&5800 us = 22.528 ms)
+
+// High score persistence
+const HI_STORAGE_KEY = "acornsoft_tetrapod_hiscores_v1";
+function loadHiScores() {
+  try {
+    const raw = localStorage.getItem(HI_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length === 8) return parsed;
+    }
+  } catch (_) {}
+  return Array.from({ length: 8 }, () => ({ score: 1000, name: "Acornsoft" }));
+}
+function saveHiScores(list) {
+  try { localStorage.setItem(HI_STORAGE_KEY, JSON.stringify(list)); } catch (_) {}
+}
+
+class TetrapodGame {
+  constructor(canvas, sound) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext("2d", { alpha: false });
+    this.img = this.ctx.createImageData(320, 256);
+    this.sound = sound;
+
+    this.mode = "title"; // "title" | "playing" | "hiscore"
+    this.paused = false;
+    this.hiScores = loadHiScores();
+    this.hiEntryIdx = 8; // 0..7 if typing name, 8 if none
+    this.hiTypedName = "";
+
+    // Input state
+    this.keys = { left: false, right: false, thrust: false, fire: false };
+    this.touchKeys = { left: false, right: false, thrust: false, fire: false };
+    this.mouseFire = false;
+
+    // 32-bit PRNG matching StepPRNG (&2301)
+    this.prng = [0x42, 0x19, 0xA5, 0x3C];
+    this.frameTick = 0;
+
+    // Game-level state (exact equivalents of zero-page vars)
+    this.resetGameState();
+  }
+
+  stepPRNG() {
+    let a = (this.prng[0] & 0x0A) + 6;
+    let carry = ((a & 8) >= 8) ? 1 : 0;
+    for (let i = 3; i >= 0; i--) {
+      const nextC = this.prng[i] & 1;
+      this.prng[i] = ((this.prng[i] >> 1) | (carry << 7)) & 0xFF;
+      carry = nextC;
+    }
+  }
+
+  nextRandomByte() {
+    for (let i = 0; i < 16; i++) this.stepPRNG();
+  }
+
+  resetGameState() {
+    this.lives = 4;          // l000d (InitWave decrements 4->3 on wave 1)
+    this.waveEnemies = 2;    // l000f
+    this.numBees = 2;        // l0019
+    this.numDevils = 0;      // l001a
+    this.numOrbs = 0;        // l001b
+    this.wavesLeftInTier = 1;// l002a
+    this.extraLifeStep = 1;  // l000c
+    this.playerAlive = 0;    // l0001 (0 on first wave -> no advance)
+    this.score = 0;          // 0..99990 (in units of 10 -> score/10 displayed)
+    this.devilRage = 9;      // l002b
+    this.orbRage = 5;        // l002c
+    this.waveNum = 0;
+
+    // Entity slots 1..24 (0 unused sentinel)
+    this.entities = [];
+    for (let i = 0; i <= 24; i++) this.entities.push(null);
+    this.activeList = [];    // l0400 (enemies + active lizards for target angle updates)
+    this.activeScanIdx = 0;  // l0033
+    this.movingPods = [];    // l0419 (FIFO of bouncing pods)
+  }
+
+  makeEntity(id, type, xPx, yPx, angle) {
+    return {
+      id,
+      type,                  // 0=bullet, 1=pod, 2=lizard, 4=player, 5=explosion, 6=bee, 7=devil, 8=orb
+      x: (xPx << 8),         // 8.8 fixed point (xPx in 0..&98)
+      y: (yPx << 8),         // 8.8 fixed point (yPx in 0..&74)
+      angle: angle & 0x1F,   // l047d
+      flags: 0,              // l0496 (bit7=stationary pod, bit6=exploding, bit1=enraged/aiming/undrawn, bit0=player bullet / strafe dir / thrust)
+      cooldown: 0,           // l04af (bounce/turn lock timer)
+      anim: 0,               // l05bc
+      aux: 0,                // l0464 (pod spin speed, bee wander angle, explosion original type)
+      target: 1,             // l044b (lizard target / enemy chaser)
+      desiredAngle: 8,       // l0558
+      alive: true,
+    };
+  }
+
+  startNewGame() {
+    this.sound.init();
+    this.sound.playPreset(0x13);
+    this.resetGameState();
+    this.mode = "playing";
+    this.paused = false;
+    this.initWave();
+  }
+
+  initWave() {
+    this.endWaveTimer = 0x32; // l000b
+    this.explosions = 0;      // l000a
+    this.killsInWave = 0;     // l001c
+    this.activeLizards = 0;   // l0000
+    this.movingPodCount = 0;  // l0005
+    this.totalMoving = 0;     // l0018
+    this.fireCooldown = 0;    // l0021 (FIX #4)
+    this.fireRequested = false; // l0022
+    this.rotInput = 0;        // l0032
+    this.activeList = [];
+    this.movingPods = [];
+    this.activeScanIdx = 0;
+
+    // Exact wave progression & life accounting (matching InitWave &23D8-&2426)
+    if (!this.playerAlive) {
+      this.lives = Math.max(0, this.lives - 1);
+      if (this.waveNum === 0) this.waveNum = 1;
+    } else {
+      // Cleared previous wave!
+      this.lives = Math.min(99, this.lives + this.extraLifeStep);
+      this.waveNum++;
+      this.wavesLeftInTier--;
+      if (this.wavesLeftInTier === 0) {
+        this.waveEnemies++;
+        if (this.waveEnemies === 8) {
+          this.waveEnemies = 2;
+          this.extraLifeStep >>= 1;
+        }
+        this.numBees = this.waveEnemies;
+        this.wavesLeftInTier = this.waveEnemies - 1;
+        this.numDevils = 0;
+        this.numOrbs = 0;
+      } else {
+        const halfBees = this.numBees >> 1;
+        const beeCarry = this.numBees & 1;
+        this.numBees = halfBees + beeCarry;
+        const halfDevils = this.numDevils >> 1;
+        const devilCarry = this.numDevils & 1;
+        this.numDevils = halfDevils + halfBees + devilCarry;
+        this.numOrbs = halfDevils + this.numOrbs;
+      }
+    }
+
+    this.maxLizards = Math.min(8 - this.waveEnemies, 2); // l0010
+    this.playerBulletsLeft = 4; // l001d
+    this.enemyBulletsLeft = 3;  // l0008
+    this.enemiesLeft = this.waveEnemies; // l0009
+    this.playerAlive = 1;
+
+    // Clear all slots
+    for (let i = 0; i <= 24; i++) this.entities[i] = null;
+
+    // Slot 1: Player ship at (&4A.FF, &6F.FF), angle &18 (up)
+    const player = this.makeEntity(1, 4, 0x4A, 0x6F, 0x18);
+    player.x = (0x4A << 8) | 0xFF;
+    player.y = (0x6F << 8) | 0xFF;
+    this.entities[1] = player;
+
+    // Slots 17 down to 2 (16 objects: Enemies + Pods spaced by y += 7)
+    const enemyQueue = [];
+    for (let i = 0; i < this.numOrbs; i++) enemyQueue.push(8);
+    for (let i = 0; i < this.numDevils; i++) enemyQueue.push(7);
+    for (let i = 0; i < this.numBees; i++) enemyQueue.push(6);
+    let eIdx = 0;
+    let yCur = 0;
+
+    for (let slot = 17; slot >= 2; slot--) {
+      this.nextRandomByte();
+      const xPx = (this.prng[0] >> 1) + 0x0A;
+      const ang = this.prng[1] & 0x1F;
+      // Odd slots get enemies while enemyQueue has entries (matching InitWave LSR A / BCC c24d1)
+      if ((slot & 1) === 1 && eIdx < enemyQueue.length) {
+        const etype = enemyQueue[eIdx++];
+        const e = this.makeEntity(slot, etype, xPx, yCur, ang);
+        if (etype >= 7) e.anim = 0x80;
+        e.target = 1;
+        e.desiredAngle = 8;
+        e.aux = 8;
+        this.entities[slot] = e;
+        this.activeList.push(slot);
+      } else {
+        const pod = this.makeEntity(slot, 1, xPx, yCur, ang);
+        pod.flags = 0x80; // stationary pod
+        this.entities[slot] = pod;
+      }
+      yCur += 7;
+    }
+
+    this.updateStatusText();
+  }
+
+  updateStatusText() {
+    const el = document.getElementById("statusText");
+    if (!el) return;
+    if (this.mode === "playing") {
+      el.textContent = `Wave ${this.waveNum} · ${this.enemiesLeft} hostiles · Max Lizards ${this.maxLizards}`;
+    } else if (this.mode === "title") {
+      el.textContent = "Press Space Bar to play";
+    } else {
+      el.textContent = this.hiEntryIdx < 8 ? "New High Score! Type your name & press Enter" : "Press Space Bar to play again";
+    }
+  }
+
+  // Exact 32-direction angle calculation matching CalcAngleBetweenEntities (&1F71 + FIX #6)
+  calcAngle(from, to) {
+    const dxFull = to.x - from.x;
+    const dyFull = to.y - from.y;
+    const dxNeg = dxFull < 0;
+    const dyNeg = dyFull < 0;
+    let adx = (dxFull >> 8) & 0xFF;
+    if (dxNeg) adx = ((adx ^ 0xFF) + 1) & 0xFF;
+    let ady = (dyFull >> 8) & 0xFF;
+    if (dyNeg) ady = ((ady ^ 0xFF) + 1) & 0xFF;
+    let swapped = false;
+    let a = ady, d = adx;
+    if (a >= d) {
+      swapped = true;
+      const t = d; d = a; a = t;
+    }
+    if (d & 0x80) { a >>= 1; d >>= 1; }
+    if (d === 0) d = 1; // FIX #6 guard (0,0)
+    let q = 0;
+    for (let i = 0; i < 6; i++) {
+      let c = 0;
+      if (a >= d) { a -= d; c = 1; }
+      q = ((q << 1) | c) & 0x3F;
+      a = (a << 1) & 0xFF;
+    }
+    let ang = ATAN_TABLE[q & 0x3F];
+    if (!swapped) ang = ((ang ^ 0x1F) + 9) & 0x1F;
+    if (!dyNeg) ang = ((ang ^ 0x1F) + 1) & 0x1F;
+    if (!dxNeg) ang = ((ang ^ 0x1F) + 0x11) & 0x1F;
+    return ang & 0x1F;
+  }
+
+  // Octagonal distance approximation matching sub_c2c14 (&2C14)
+  approxDist(a, b) {
+    const dx = Math.abs((a.x >> 8) - (b.x >> 8));
+    const dy = Math.abs((a.y >> 8) - (b.y >> 8));
+    return dy >= dx ? dy + (dx >> 1) : dx + (dy >> 1);
+  }
+
+  // Smooth 1-step turn toward target angle matching sub_c2fd8 (&2FD8); returns true if already aligned
+  steerStep(e, targetAng) {
+    const diff = (targetAng - e.angle) & 0x1F;
+    if (diff === 0) return true;
+    if (diff < 16) e.angle = (e.angle + 1) & 0x1F;
+    else e.angle = (e.angle - 1) & 0x1F;
+    return false;
+  }
+
+  // Shared Lizard collision deflection (FIX #9: LizardDeflect)
+  lizardDeflect(curAngle, rawBounce, isEntityX) {
+    const snapped = (rawBounce & 0x18) | 4;
+    if (((snapped ^ curAngle) & 8) !== 0) return snapped; // already 90 deg
+    const bit = ((this.prng[0] + this.frameTick + (isEntityX ? 1 : 0)) & 1);
+    return snapped ^ (bit ? 0x18 : 0x08);
+  }
+
+  bounceEntityY(eX, eY, angXY) {
+    // Matches c2b8a (&2B8A)
+    if (eY.type === 1) {
+      let s = ((angXY - eX.angle + 1) & 0x1F);
+      if (s >= 16) s |= 0x60;
+      eY.aux = (s >> 2) & 0x1F; // Pod spin speed
+    }
+    if (eY.flags & 0x80) {
+      // Stationary Pod -> wake up if below active lizard+pod cap
+      if (this.activeLizards === this.maxLizards) return;
+      if (this.totalMoving === this.maxLizards && this.movingPods.length > 0) {
+        const oldId = this.movingPods.shift();
+        const oldPod = this.entities[oldId];
+        if (oldPod) {
+          oldPod.flags = 0x80;
+          this.movingPodCount--;
+          this.totalMoving--;
+        }
+      }
+      eY.flags = 0;
+      this.movingPods.push(eY.id);
+      this.movingPodCount++;
+      this.totalMoving++;
+      eY.angle = angXY;
+      eY.cooldown = 0x0A;
+      return;
+    }
+    const opp = angXY ^ 0x10;
+    const idx = (opp - eY.angle) & 0x1F;
+    const raw = (opp - TABLE_1BC4[idx]) & 0x1F;
+    if (eY.type === 2) {
+      eY.angle = this.lizardDeflect(eY.angle, raw, false);
+      eY.cooldown = 0x14;
+    } else {
+      eY.angle = raw;
+      eY.cooldown = 0x0A;
+    }
+  }
+
+  bounceEntityX(eX, angXY) {
+    // Matches c2bee (&2BEE)
+    const idx = (angXY - eX.angle) & 0x1F;
+    const raw = (angXY - TABLE_1BC4[idx]) & 0x1F;
+    if (eX.type === 2) {
+      eX.angle = this.lizardDeflect(eX.angle, raw, true);
+      eX.cooldown = 0x14;
+    } else {
+      eX.angle = raw;
+      eX.cooldown = 0x0A;
+    }
+  }
+
+  removeFromActiveList(id) {
+    const idx = this.activeList.indexOf(id);
+    if (idx !== -1) {
+      this.activeList.splice(idx, 1);
+      if (this.activeScanIdx >= this.activeList.length) this.activeScanIdx = 0;
+    }
+  }
+
+  removeFromMovingPods(id) {
+    const idx = this.movingPods.indexOf(id);
+    if (idx !== -1) {
+      this.movingPods.splice(idx, 1);
+      this.movingPodCount--;
+      this.totalMoving--;
+    }
+  }
+
+  destroyEntity(e) {
+    // Matches c2b20 (&2B20)
+    if (!e || !e.alive) return;
+    if (e.type === 0) {
+      if (e.flags & 1) this.playerBulletsLeft++;
+      else this.enemyBulletsLeft++;
+      e.alive = false;
+      this.entities[e.id] = null;
+      return;
+    }
+    this.sound.playPreset(0x03); // Explosion noise
+    if (e.type >= 6) this.removeFromActiveList(e.id);
+    e.aux = e.type;
+    e.type = 5; // Explosion
+    this.explosions++;
+    e.anim = 0x84;
+    e.flags |= 0x40;
+  }
+
+  revertLizardToPod(liz) {
+    // Matches c2fae (&2FAE + FIX #8 multi-lizard handover)
+    if (!liz || !liz.alive || liz.type !== 2) return;
+    this.removeFromActiveList(liz.id);
+    liz.type = 1;
+    this.activeLizards--;
+    this.totalMoving--;
+    liz.flags = 0x80;
+    liz.anim = 0;
+    const tgt = this.entities[liz.target];
+    if (tgt && tgt.target === liz.id) {
+      // Hand over to another active lizard chasing the same target if one exists
+      let replacement = 1;
+      for (const aid of this.activeList) {
+        const other = this.entities[aid];
+        if (other && other.type === 2 && other.target === liz.target) {
+          replacement = other.id;
+          break;
+        }
+      }
+      tgt.target = replacement;
+    }
+    this.sound.playPreset(0x0F); // Lizard revert sound
+  }
+
+  hatchPodToLizard(pod, bullet) {
+    // Matches sub_c2eba (&2EBA)
+    if ((bullet.flags & 1) === 0) {
+      this.destroyEntity(bullet);
+      return;
+    }
+    if ((pod.flags & 0x80) === 0) {
+      this.removeFromMovingPods(pod.id);
+    } else {
+      if (this.activeLizards === this.maxLizards) {
+        this.destroyEntity(bullet);
+        return;
+      }
+      if (this.totalMoving === this.maxLizards && this.movingPods.length > 0) {
+        const oldId = this.movingPods.shift();
+        const oldPod = this.entities[oldId];
+        if (oldPod) {
+          oldPod.flags = 0x80;
+          this.movingPodCount--;
+          this.totalMoving--;
+        }
+      }
+    }
+    pod.type = 2;
+    pod.angle = (pod.angle & 0x18) | 4;
+    pod.desiredAngle = pod.angle;
+    pod.flags = 0;
+    pod.cooldown = 0;
+    pod.anim = 3;
+    this.activeLizards++;
+    this.totalMoving++;
+
+    // Find closest target among Player (1) and active Enemies (type >= 6)
+    const player = this.entities[1];
+    let bestId = 1;
+    let bestDist = player ? this.approxDist(pod, player) : 255;
+    for (const aid of this.activeList) {
+      const cand = this.entities[aid];
+      if (cand && cand.type >= 6) {
+        const d = this.approxDist(pod, cand);
+        if (d < bestDist) {
+          bestDist = d;
+          bestId = cand.id;
+        }
+      }
+    }
+    pod.target = bestId;
+    if (this.entities[bestId]) this.entities[bestId].target = pod.id;
+    this.activeList.push(pod.id);
+    this.sound.playPreset(0x0B); // Pod hatch trill
+    this.destroyEntity(bullet);
+  }
+
+  dispatchCollision(mover, other) {
+    // Sort so eX.type >= eY.type (matching DispatchCollision &221F)
+    let eX = mover, eY = other;
+    if (eX.type < eY.type) { eX = other; eY = mover; }
+    const tX = eX.type, tY = eY.type;
+
+    if (tY === 0) {
+      // Bullet collisions
+      if (tX === 0 || tX === 4 || tX === 6) {
+        this.destroyEntity(eX);
+        this.destroyEntity(eY);
+      } else if (tX === 1) {
+        this.hatchPodToLizard(eX, eY);
+      } else if (tX === 2) {
+        this.revertLizardToPod(eX);
+        this.destroyEntity(eY);
+      } else if (tX === 5) {
+        this.destroyEntity(eY);
+      } else if (tX === 7) {
+        // Red Devil + Bullet: bounces bullet; player bullet enrages Red Devil!
+        if (eY.flags & 1) {
+          eX.flags |= 2;
+          if (this.devilRage > 0) this.devilRage--;
+        }
+        const ang = this.calcAngle(eX, eY);
+        this.bounceEntityY(eX, eY, ang);
+        this.bounceEntityX(eX, ang);
+      } else if (tX === 8) {
+        // Poison Orb + Bullet (FIX #3: check bit 0 only)
+        if (eY.flags & 1) {
+          eX.flags |= 2;
+          if (this.orbRage > 0) this.orbRage--;
+        }
+        const ang = this.calcAngle(eX, eY);
+        this.bounceEntityX(eX, ang);
+        this.destroyEntity(eY);
+      }
+      return;
+    }
+
+    if (tX === 5) {
+      // Explosion + Player -> kills player; Explosion + Pod/Lizard -> bounces Y; Explosion + Enemy -> kills enemy?
+      if (tY === 4) this.destroyEntity(eY);
+      else if (tY === 1 || tY === 2) {
+        const ang = this.calcAngle(eX, eY);
+        this.bounceEntityY(eX, eY, ang);
+      }
+      return;
+    }
+
+    if (tY === 2 && (tX === 4 || tX === 6 || tX === 7 || tX === 8)) {
+      // Lizard catches Player / Bee / Red Devil / Poison Orb!
+      this.destroyEntity(eX);
+      this.revertLizardToPod(eY);
+      return;
+    }
+
+    if (tY === 4 && (tX === 6 || tX === 7 || tX === 8)) {
+      // Enemy hits Player -> both explode!
+      this.destroyEntity(eX);
+      this.destroyEntity(eY);
+      return;
+    }
+
+    if (tY === 5 && (tX === 6 || tX === 7 || tX === 8)) {
+      // Enemy hits Explosion -> enemy explodes!
+      this.destroyEntity(eX);
+      return;
+    }
+
+    if (tX === 7 && tY === 1) {
+      // Red Devil + Pod -> calms rage (sub_c2f85) + elastic bounce
+      eX.flags &= ~2;
+    }
+
+    // Default elastic bounce (Pod+Pod, Lizard+Pod, Lizard+Lizard, Player+Pod, Enemy+Pod, Enemy+Enemy)
+    const ang = this.calcAngle(eX, eY);
+    this.bounceEntityY(eX, eY, ang);
+    this.bounceEntityX(eX, ang);
+  }
+
+  // Exact collision test & move matching sub_c298a (&298A)
+  tryMoveAndCollide(e, newX, newY) {
+    const nx = newX >> 8;
+    const ny = newY >> 8;
+    for (let i = 1; i <= 24; i++) {
+      const o = this.entities[i];
+      if (!o || !o.alive || o === e) continue;
+
+      // Exact 16-bit signed diff matching sub_c298a:
+      // Collision iff |newY - o.y| < 6 (or < 1 if the upper one is a bullet)
+      // AND |newX - o.x| < 6 (or < 1 if the left one is a bullet)
+      let dy = newY - o.y;
+      if (dy >= 0) {
+        const hi = dy >> 8;
+        if (hi >= 6) continue;
+        if (hi > 0 && o.type === 0) continue;
+      } else {
+        const hi = ((-dy - 1) >> 8);
+        if (hi >= 6) continue;
+        if (hi > 0 && e.type === 0) continue;
+      }
+
+      let dx = newX - o.x;
+      if (dx >= 0) {
+        const hi = dx >> 8;
+        if (hi >= 6) continue;
+        if (hi > 0 && o.type === 0) continue;
+      } else {
+        const hi = ((-dx - 1) >> 8);
+        if (hi >= 6) continue;
+        if (hi > 0 && e.type === 0) continue;
+      }
+
+      this.dispatchCollision(e, o);
+      return true; // collision occurred (position not updated)
+    }
+
+    e.x = newX;
+    e.y = newY;
+    return false;
+  }
+
+  moveNormal(e) {
+    const newX = e.x + VEL_DX[e.angle];
+    const xHi = (newX >> 8) & 0xFF;
+    if (newX < 0 || xHi >= 0x94) {
+      e.angle = (0x30 - e.angle) & 0x1F;
+      e.cooldown = 0x0A;
+      return;
+    }
+    const newY = e.y + VEL_DY[e.angle];
+    const yHi = (newY >> 8) & 0xFF;
+    if (newY < 0 || yHi >= 0x70) {
+      e.angle = (0x20 - e.angle) & 0x1F;
+      e.cooldown = 0x0A;
+      return;
+    }
+    this.tryMoveAndCollide(e, newX, newY);
+  }
+
+  moveBullet(b) {
+    const newX = b.x + (VEL_DX[b.angle] << 1);
+    const xHi = (newX >> 8) & 0xFF;
+    if (newX < 0 || xHi >= 0x99) {
+      b.angle = (0x30 - b.angle) & 0x1F;
+      b.cooldown = 0x0A;
+      return;
+    }
+    const newY = b.y + (VEL_DY[b.angle] << 1);
+    const yHi = (newY >> 8) & 0xFF;
+    if (newY < 0 || yHi >= 0x75) {
+      b.angle = (0x20 - b.angle) & 0x1F;
+      b.cooldown = 0x0A;
+      return;
+    }
+    this.tryMoveAndCollide(b, newX, newY);
+  }
+
+  spawnBullet(shooter, angle, isPlayer) {
+    // Matches sub_c2a81 / sub_c2a87 (&2A81-&2B1F)
+    if (!isPlayer && this.enemyBulletsLeft === 0) return;
+    if (isPlayer && this.playerBulletsLeft === 0) return;
+
+    const bx = shooter.x + SPAWN_DX[angle];
+    const by = shooter.y + SPAWN_DY[angle];
+    if (bx < 0 || (bx >> 8) >= 0x99) return;
+    if (by < 0 || (by >> 8) >= 0x75) return;
+
+    // Allocate free bullet slot (18..24)
+    let slot = -1;
+    for (let s = 18; s <= 24; s++) {
+      if (!this.entities[s]) { slot = s; break; }
+    }
+    if (slot === -1) return;
+
+    this.sound.playPreset(0x07); // Laser fire sound
+    const b = this.makeEntity(slot, 0, 0, 0, angle);
+    b.x = bx;
+    b.y = by;
+    b.flags = isPlayer ? 3 : 2; // bit 1 = undrawn during spawn collision
+    if (isPlayer) this.playerBulletsLeft--;
+    else this.enemyBulletsLeft--;
+    this.entities[slot] = b;
+
+    const hit = this.tryMoveAndCollide(b, bx, by);
+    if (hit) {
+      // If bullet survived a bounce on spawn (e.g. Red Devil), destroy it cleanly (matching &2B09)
+      if (b.alive) this.destroyEntity(b);
+    } else {
+      b.flags &= 1; // now live & visible
+    }
+  }
+
+  // Exact ReadPlayerInput (&2023)
+  readPlayerInput() {
+    const left = this.keys.left || this.touchKeys.left;
+    const right = this.keys.right || this.touchKeys.right;
+    const thrust = this.keys.thrust || this.touchKeys.thrust;
+    const fire = this.keys.fire || this.touchKeys.fire || this.mouseFire;
+
+    // Original alternates Z/X poll on even/odd ticks (so rotation speed is 1/2 step per tick!)
+    if ((this.frameTick & 1) === 0) {
+      if (left) this.rotInput = 0x80;
+    } else {
+      if (right) this.rotInput = 0x40;
+    }
+
+    const player = this.entities[1];
+    if (thrust && player && player.type === 4) {
+      player.flags |= 1;
+    }
+
+    if (this.fireCooldown > 0) {
+      this.fireCooldown--;
+    } else if (this.playerBulletsLeft > 0 && fire) {
+      this.fireRequested = true;
+      this.fireCooldown = 0x19; // 25 ticks (~0.56s)
+    }
+
+    // Update 1 active entity's desiredAngle per frame (matching &20B0-&20C0)
+    if (this.activeList.length > 0) {
+      if (this.activeScanIdx >= this.activeList.length) this.activeScanIdx = 0;
+      const eid = this.activeList[this.activeScanIdx++];
+      const e = this.entities[eid];
+      if (e && e.alive) {
+        const tgt = this.entities[e.target];
+        if (tgt && tgt.alive) {
+          e.desiredAngle = this.calcAngle(e, tgt);
+        }
+      }
+    }
+  }
+
+  updateEntity(e) {
+    if (!e || !e.alive) return;
+    if (e.flags & 0x80) return; // stationary Pod
+
+    switch (e.type) {
+      case 0: // Bullet
+        this.moveBullet(e);
+        break;
+
+      case 1: // Moving Pod
+        e.anim = (e.anim + e.aux) & 0x1F;
+        this.moveNormal(e);
+        break;
+
+      case 2: { // Lizard
+        const tgt = this.entities[e.target];
+        if (!tgt || !tgt.alive || (tgt.flags & 0x40)) {
+          this.revertLizardToPod(e);
+          return;
+        }
+        e.anim--;
+        if (e.anim < 0) e.anim = 3;
+        if (e.cooldown > 0) {
+          e.cooldown--;
+        } else {
+          const want = (e.desiredAngle & 0x18) | 4;
+          if (want !== e.angle) {
+            e.angle = want;
+            e.cooldown = 0x19;
+          }
+        }
+        this.moveNormal(e);
+        break;
+      }
+
+      case 4: // Player
+        if (this.rotInput & 0x80) {
+          e.angle = (e.angle - 1) & 0x1F;
+          this.rotInput = 0;
+        } else if (this.rotInput & 0x40) {
+          e.angle = (e.angle + 1) & 0x1F;
+          this.rotInput = 0;
+        }
+        if (this.fireRequested) {
+          this.spawnBullet(e, e.angle, true);
+          this.fireRequested = false;
+        }
+        if (e.flags & 1) {
+          this.moveNormal(e);
+          e.flags &= ~1;
+        }
+        break;
+
+      case 5: // Explosion
+        e.anim--;
+        if (e.anim >= 0x80) return;
+        this.explosions--;
+        if (e.aux >= 6) {
+          const pts = e.aux === 6 ? 50 : e.aux === 7 ? 100 : 150;
+          this.score = (this.score + pts) % 100000;
+          this.enemiesLeft--;
+          this.killsInWave++;
+          this.sound.playKillDrone(this.killsInWave);
+          this.maxLizards++;
+          this.updateStatusText();
+        } else if (e.aux === 4) {
+          this.playerAlive = 0;
+        }
+        e.alive = false;
+        this.entities[e.id] = null;
+        break;
+
+      case 6: { // Killer Bee (UpdateEntityType6)
+        if (e.cooldown > 0) {
+          e.cooldown--;
+          this.moveNormal(e);
+          return;
+        }
+        if (e.flags & 2) {
+          // Aiming to shoot!
+          if (this.steerStep(e, e.desiredAngle)) {
+            this.spawnBullet(e, e.angle, false);
+            e.flags &= ~2;
+          }
+          this.moveNormal(e);
+          return;
+        }
+        const chaser = this.entities[e.target];
+        const chAng = chaser ? chaser.angle : 0;
+        let diff = (chAng - e.desiredAngle) & 0x1F;
+        if (diff >= 16) diff = (diff ^ 0x1F) + 1;
+        if (diff < 0x0D) {
+          this.steerStep(e, e.aux);
+          this.stepPRNG();
+          const t1 = (this.frameTick * 37) & 0xFF;
+          if (((this.prng[0] ^ t1) & 0xFF) === 0 && ((this.prng[3] ^ t1) & 0xFF) >= 0xAA) {
+            e.flags |= 2;
+          }
+          if (((this.prng[1] ^ t1) & 0xFF) === 0) {
+            e.aux = this.prng[2] & 0x1F;
+          }
+        } else {
+          // Evade chaser (player or lizard)
+          e.aux = ((e.flags & 1) ? (e.desiredAngle - 0x0A) : (e.desiredAngle + 0x0A)) & 0x1F;
+          this.steerStep(e, e.aux);
+          this.stepPRNG();
+          const t1 = (this.frameTick * 37) & 0xFF;
+          if (((this.prng[0] ^ t1) & 0xFF) === 0) e.flags ^= 1;
+          if (((this.prng[1] ^ t1) & 0xFF) === 0 && ((this.prng[3] ^ t1) & 0xFF) >= 0xAA) {
+            e.flags |= 2;
+          }
+        }
+        this.moveNormal(e);
+        break;
+      }
+
+      case 7: // Red Devil
+      case 8: { // Poison Orb (UpdateEntityType7And8 + FIX #5)
+        if ((this.frameTick & 1) === 0) {
+          e.anim--;
+          if (e.anim < 0x80) e.anim = e.type === 7 ? 0x81 : 0x83;
+        }
+        if (e.cooldown > 0) {
+          e.cooldown--;
+          this.moveNormal(e);
+          return;
+        }
+        if (e.flags & 2) {
+          // Enraged pursuit!
+          const offset = e.type === 7 ? this.devilRage : this.orbRage;
+          e.angle = ((e.flags & 1) ? (e.desiredAngle - offset) : (e.desiredAngle + offset)) & 0x1F;
+          this.moveNormal(e);
+          return;
+        }
+        const chaser = this.entities[e.target];
+        const chAng = chaser ? chaser.angle : 0;
+        let diff = (chAng - e.desiredAngle) & 0x1F;
+        if (diff >= 16) diff = (diff ^ 0x1F) + 1;
+        const fireThresh = e.type === 7 ? 0x88 : 0x55; // l1cdf[7]=&88, l1cdf[8]=&55
+        const t1 = (this.frameTick * 37) & 0xFF;
+        if (diff < 0x0D) {
+          this.stepPRNG();
+          if (((this.prng[0] ^ t1) & 0xFF) === 0 && ((this.prng[3] ^ t1) & 0xFF) >= fireThresh) {
+            this.spawnBullet(e, e.desiredAngle, false);
+          }
+          if (((this.prng[1] ^ t1) & 0xFF) === 0) {
+            e.angle = this.prng[2] & 0x1F;
+          }
+        } else {
+          const evadeOff = e.type === 7 ? 8 : 6; // l1c31[7]=8, l1c31[8]=6
+          e.angle = ((e.flags & 1) ? (e.desiredAngle - evadeOff) : (e.desiredAngle + evadeOff)) & 0x1F;
+          this.stepPRNG();
+          // FIX #5: uses full prng[0] byte
+          if (((this.prng[0] ^ t1) & 0xFF) === 0) e.flags ^= 1;
+          if (((this.prng[1] ^ t1) & 0xFF) === 0 && ((this.prng[3] ^ t1) & 0xFF) >= fireThresh) {
+            this.spawnBullet(e, e.desiredAngle, false);
+          }
+        }
+        this.moveNormal(e);
+        break;
+      }
+    }
+  }
+
+  tick() {
+    if (this.mode !== "playing" || this.paused) return;
+    this.frameTick = (this.frameTick + 1) & 0xFF;
+    this.readPlayerInput();
+
+    if (this.endWaveTimer === 0x32) {
+      // Update all entities in Y order (matches UpdateAllEntities)
+      const list = [];
+      for (let i = 1; i <= 24; i++) {
+        if (this.entities[i] && this.entities[i].alive) list.push(this.entities[i]);
+      }
+      list.sort((a, b) => a.y - b.y);
+      for (const e of list) {
+        if (e.alive) this.updateEntity(e);
+      }
+    }
+
+    // Check wave completion or player death (matching c2370-&238E)
+    if ((this.playerAlive && this.enemiesLeft > 0) || this.explosions > 0) return;
+
+    this.endWaveTimer--;
+    if (this.endWaveTimer >= 0) return;
+
+    this.sound.playPreset(0x13); // Silence kill drone
+    if (this.playerAlive || this.lives > 1) {
+      this.initWave();
+    } else {
+      this.enterHighScoreScreen();
+    }
+  }
+
+  enterHighScoreScreen() {
+    this.sound.playPreset(0x13);
+    this.mode = "hiscore";
+    this.hiEntryIdx = 8;
+    this.hiTypedName = "";
+
+    // Check if score qualifies for top 8
+    for (let i = 0; i < 8; i++) {
+      if (this.score >= this.hiScores[i].score) {
+        this.hiScores.splice(i, 0, { score: this.score, name: "" });
+        this.hiScores.length = 8;
+        this.hiEntryIdx = i;
+        break;
+      }
+    }
+    saveHiScores(this.hiScores);
+    this.updateStatusText();
+  }
+
+  // ============================================================================
+  // 4. PIXEL-ACCURATE 320x256 MODE 1 / MODE 7 RENDERER (Zero Flicker)
+  // ============================================================================
+  clearFB(r = 0, g = 0, b = 0) {
+    const d = this.img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = 255;
+    }
+  }
+
+  fillRectFB(x, y, w, h, rgb) {
+    const d = this.img.data;
+    const x0 = Math.max(0, x), y0 = Math.max(0, y);
+    const x1 = Math.min(320, x + w), y1 = Math.min(256, y + h);
+    for (let py = y0; py < y1; py++) {
+      let idx = (py * 320 + x0) * 4;
+      for (let px = x0; px < x1; px++) {
+        d[idx] = rgb[0]; d[idx + 1] = rgb[1]; d[idx + 2] = rgb[2]; d[idx + 3] = 255;
+        idx += 4;
+      }
+    }
+  }
+
+  drawTextFB(str, x, y, rgb, scaleY = 1) {
+    const d = this.img.data;
+    for (let i = 0; i < str.length; i++) {
+      const glyph = BBC_FONT[str[i]] || BBC_FONT[str[i].toUpperCase()] || BBC_FONT[" "];
+      const cx = x + i * 8;
+      for (let row = 0; row < 8; row++) {
+        const bits = glyph[row];
+        if (!bits) continue;
+        for (let sy = 0; sy < scaleY; sy++) {
+          const py = y + row * scaleY + sy;
+          if (py < 0 || py >= 256) continue;
+          for (let col = 0; col < 8; col++) {
+            if (bits & (0x80 >> col)) {
+              const px = cx + col;
+              if (px >= 0 && px < 320) {
+                const idx = (py * 320 + px) * 4;
+                d[idx] = rgb[0]; d[idx + 1] = rgb[1]; d[idx + 2] = rgb[2]; d[idx + 3] = 255;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  drawHudDigitFB(digitIdx, x, y) {
+    const d = this.img.data;
+    const px = HUD_DIGITS[digitIdx];
+    for (let r = 0; r < 7; r++) {
+      const py = y + r;
+      for (let c = 0; c < 8; c++) {
+        const col = px[r * 8 + c];
+        const rgb = PALETTE[col];
+        const idx = (py * 320 + (x + c)) * 4;
+        d[idx] = rgb[0]; d[idx + 1] = rgb[1]; d[idx + 2] = rgb[2]; d[idx + 3] = 255;
+      }
+    }
+  }
+
+  drawEntityFB(e) {
+    const sx = 8 + (e.x >> 7);
+    const sy = 16 + (e.y >> 7);
+    const d = this.img.data;
+
+    if (e.type === 0) {
+      // 2x2 Bullet: green (colour 2) for player, white (colour 3) for enemy
+      const rgb = (e.flags & 1) ? PALETTE[2] : PALETTE[3];
+      for (let r = 0; r < 2; r++) {
+        const py = sy + r;
+        if (py < 16 || py > 251) continue;
+        for (let c = 0; c < 2; c++) {
+          const px = sx + c;
+          if (px < 8 || px > 315) continue;
+          const idx = (py * 320 + px) * 4;
+          d[idx] = rgb[0]; d[idx + 1] = rgb[1]; d[idx + 2] = rgb[2]; d[idx + 3] = 255;
+        }
+      }
+      return;
+    }
+
+    // Exact frame + flip selection matching DrawEntitySprite (&25B4-&2617)
+    let flipY = false, flipX = false, frameIdx = 0;
+    if (e.anim & 0x80) {
+      frameIdx = e.anim & 0x7F;
+      if (e.type === 5 && frameIdx >= 4) return; // newly spawned explosion (0x84) not drawn until first tick
+    } else {
+      const ang = (e.type === 1) ? (e.anim & 0x1F) : (e.angle & 0x1F);
+      const xf = ANGLE_XFORM[ang];
+      flipY = Boolean(xf & 1);
+      flipX = Boolean((xf >> 1) & 1);
+      frameIdx = xf >> 2;
+      if (e.type === 2) frameIdx = (frameIdx >> 3) + (e.anim & 3);
+    }
+
+    const baseFrame = SPRITE_BANK_OFF[e.type] / 36;
+    const sprite = DECODED_FRAMES[baseFrame + frameIdx];
+    if (!sprite) return;
+
+    for (let r = 0; r < 12; r++) {
+      const py = sy + r;
+      if (py < 16 || py > 251) continue;
+      const sr = flipY ? (11 - r) : r;
+      for (let c = 0; c < 12; c++) {
+        const sc = flipX ? (11 - c) : c;
+        const col = sprite[sr * 12 + sc];
+        if (col === 0) continue; // transparent background
+        const px = sx + c;
+        if (px < 8 || px > 315) continue;
+        const rgb = PALETTE[col];
+        const idx = (py * 320 + px) * 4;
+        d[idx] = rgb[0]; d[idx + 1] = rgb[1]; d[idx + 2] = rgb[2]; d[idx + 3] = 255;
+      }
+    }
+  }
+
+  renderTitle() {
+    this.clearFB(0, 0, 0);
+    // Authentic MODE 7 style double-height banner
+    this.fillRectFB(0, 8, 320, 22, [200, 0, 0]);
+    this.drawTextFB("ACORNSOFT   TETRAPOD", 80, 11, [255, 255, 0], 2);
+
+    this.drawTextFB("KEYS:", 48, 56, [255, 255, 255]);
+    this.drawTextFB("Z - LEFT", 120, 72, [255, 255, 255]);
+    this.drawTextFB("X - RIGHT", 120, 88, [255, 255, 255]);
+    this.drawTextFB("SHIFT - THRUST", 96, 104, [255, 255, 255]);
+    this.drawTextFB("RETURN - FIRE", 88, 120, [255, 255, 255]);
+    this.drawTextFB("S - SOUND", 120, 136, [255, 255, 255]);
+    this.drawTextFB("Q - QUIET", 120, 152, [255, 255, 255]);
+    this.drawTextFB("ESCAPE - RESTART", 88, 168, [255, 255, 255]);
+
+    const sndMsg = this.sound.enabled ? "Sound on " : "Sound off";
+    this.drawTextFB(sndMsg, 124, 194, this.sound.enabled ? [0, 255, 0] : [255, 80, 80]);
+
+    const blink = (Math.floor(performance.now() / 450) % 2) === 0;
+    if (blink) {
+      this.drawTextFB("Press Space Bar to continue", 52, 224, [0, 255, 255]);
+    }
+    this.ctx.putImageData(this.img, 0, 0);
+  }
+
+  renderHiScores() {
+    this.clearFB(0, 0, 0);
+    this.fillRectFB(0, 8, 320, 22, [200, 0, 0]);
+    this.drawTextFB("S C O R E S  T O  C H A S E", 52, 11, [255, 255, 0], 2);
+
+    for (let i = 0; i < 8; i++) {
+      const entry = this.hiScores[i];
+      const y = 52 + i * 18;
+      const sc = String(entry.score).padStart(5, " ");
+      const isEditing = (i === this.hiEntryIdx);
+      const nameStr = isEditing ? (this.hiTypedName + ((Math.floor(performance.now() / 350) % 2) ? "_" : " ")) : entry.name;
+      const col = isEditing ? [0, 255, 255] : [255, 255, 255];
+      this.drawTextFB(`${i + 1}. ${sc} ${nameStr}`, 56, y, col);
+    }
+
+    if (this.hiEntryIdx < 8) {
+      this.drawTextFB("Congratulations! Please enter your name", 4, 212, [255, 255, 0]);
+    } else {
+      const blink = (Math.floor(performance.now() / 450) % 2) === 0;
+      if (blink) this.drawTextFB("Press Space Bar to continue", 52, 224, [0, 255, 255]);
+    }
+    this.ctx.putImageData(this.img, 0, 0);
+  }
+
+  renderGame() {
+    this.clearFB(0, 0, 0);
+
+    // Exact MODE 1 green border frame (x:4..319, y:12..255) & black interior (x:8..315, y:16..251)
+    this.fillRectFB(4, 12, 316, 244, PALETTE[2]);
+    this.fillRectFB(8, 16, 308, 236, PALETTE[0]);
+
+    // HUD text bar (exact positions from VduMsgGameHud)
+    const hiStr = String(Math.max(this.score, this.hiScores[0].score)).padStart(5, " ");
+    this.drawTextFB("SCORE     0  LIVES      HI-SCORE " + hiStr, 8, 1, PALETTE[3]);
+
+    // Score custom digits at x = 56, 64, 72, 80 (y = 1) with leading-zero suppression (FIX #7)
+    const sVal = Math.floor(this.score / 10) % 10000;
+    const d0 = Math.floor(sVal / 1000);
+    const d1 = Math.floor((sVal % 1000) / 100);
+    const d2 = Math.floor((sVal % 100) / 10);
+    const d3 = sVal % 10;
+    this.drawHudDigitFB(d0 ? d0 : 10, 56, 1);
+    this.drawHudDigitFB((d0 || d1) ? d1 : 10, 64, 1);
+    this.drawHudDigitFB((d0 || d1 || d2) ? d2 : 10, 72, 1);
+    this.drawHudDigitFB((d0 || d1 || d2 || d3) ? d3 : 10, 80, 1);
+
+    // Lives custom digits at x = 160 (tens), 168 (ones)
+    const lTens = Math.floor(this.lives / 10);
+    const lOnes = this.lives % 10;
+    this.drawHudDigitFB(lTens ? lTens : 10, 160, 1);
+    this.drawHudDigitFB(lOnes, 168, 1);
+
+    // Draw all live entities (Pods -> Lizards/Enemies/Player -> Explosions -> Bullets)
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 1; i <= 24; i++) {
+        const e = this.entities[i];
+        if (!e || !e.alive) continue;
+        const isBullet = (e.type === 0);
+        if ((pass === 0 && !isBullet) || (pass === 1 && isBullet)) {
+          this.drawEntityFB(e);
+        }
+      }
+    }
+
+    if (this.paused) {
+      this.fillRectFB(104, 114, 112, 24, [0, 0, 0]);
+      this.fillRectFB(105, 115, 110, 22, PALETTE[2]);
+      this.fillRectFB(107, 117, 106, 18, [0, 0, 0]);
+      this.drawTextFB("PAUSED", 136, 122, PALETTE[3]);
+    }
+
+    this.ctx.putImageData(this.img, 0, 0);
+  }
+
+  render() {
+    if (this.mode === "title") this.renderTitle();
+    else if (this.mode === "hiscore") this.renderHiScores();
+    else this.renderGame();
+  }
+}
+
+// ============================================================================
+// 5. WIRING, CONTROLS & FIXED-TIMESTEP LOOP (Exact 44.39 Hz BBC Tick)
+// ============================================================================
+const canvas = document.getElementById("screen");
+const bezel = document.getElementById("bezel");
+const btnSound = document.getElementById("btnSound");
+const btnPause = document.getElementById("btnPause");
+const btnCrt = document.getElementById("btnCrt");
+const btnRestart = document.getElementById("btnRestart");
+
+const sound = new BbcSoundChip();
+const game = new TetrapodGame(canvas, sound);
+
+function syncSoundBtn() {
+  btnSound.textContent = sound.enabled ? "Sound: On" : "Sound: Off";
+  btnSound.classList.toggle("active", sound.enabled);
+}
+
+btnSound.addEventListener("click", () => {
+  sound.init();
+  sound.setEnabled(!sound.enabled);
+  syncSoundBtn();
+  canvas.focus();
+});
+btnPause.addEventListener("click", () => {
+  if (game.mode === "playing") {
+    game.paused = !game.paused;
+    btnPause.classList.toggle("active", game.paused);
+    btnPause.textContent = game.paused ? "Resume" : "Pause";
+    if (game.paused) sound.silenceAll();
+  }
+  canvas.focus();
+});
+btnCrt.addEventListener("click", () => {
+  const on = bezel.classList.toggle("crt");
+  btnCrt.textContent = on ? "CRT: On" : "CRT: Off";
+  btnCrt.classList.toggle("active", on);
+  canvas.focus();
+});
+btnRestart.addEventListener("click", () => {
+  if (game.mode === "playing") {
+    game.score = 0;
+    game.enterHighScoreScreen();
+  } else {
+    game.startNewGame();
+  }
+  canvas.focus();
+});
+
+// Keyboard & mouse handlers (authentic BBC Micro keys + WASD / Arrow / Mouse aliases)
+const heldCodes = new Set();
+function syncHeldKeys() {
+  game.keys.left = heldCodes.has("KeyZ") || heldCodes.has("KeyA") || heldCodes.has("ArrowLeft");
+  game.keys.right = heldCodes.has("KeyX") || heldCodes.has("KeyD") || heldCodes.has("ArrowRight");
+  game.keys.thrust = heldCodes.has("ShiftLeft") || heldCodes.has("ShiftRight") || heldCodes.has("KeyW") || heldCodes.has("ArrowUp");
+  game.keys.fire = heldCodes.has("Enter") || heldCodes.has("Space");
+}
+
+window.addEventListener("keydown", (ev) => {
+  sound.init();
+
+  // High-score name entry mode
+  if (game.mode === "hiscore" && game.hiEntryIdx < 8) {
+    if (ev.key === "Enter") {
+      ev.preventDefault();
+      game.hiScores[game.hiEntryIdx].name = game.hiTypedName.trim() || "Player";
+      saveHiScores(game.hiScores);
+      game.hiEntryIdx = 8;
+      game.updateStatusText();
+    } else if (ev.key === "Backspace") {
+      ev.preventDefault();
+      game.hiTypedName = game.hiTypedName.slice(0, -1);
+    } else if (ev.key.length === 1 && game.hiTypedName.length < 15 && ev.key >= " " && ev.key <= "~") {
+      ev.preventDefault();
+      game.hiTypedName += ev.key;
+    }
+    return;
+  }
+
+  const code = ev.code;
+  if (["Space", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Enter"].includes(code)) {
+    ev.preventDefault();
+  }
+
+  if (game.mode === "title" || game.mode === "hiscore") {
+    if (code === "Space" || code === "Enter") {
+      game.startNewGame();
+    } else if (code === "KeyS") {
+      sound.setEnabled(true); syncSoundBtn();
+    } else if (code === "KeyQ") {
+      sound.setEnabled(false); syncSoundBtn();
+    }
+    return;
+  }
+
+  // Playing mode
+  if (
+    code === "KeyZ" || code === "KeyA" || code === "ArrowLeft" ||
+    code === "KeyX" || code === "KeyD" || code === "ArrowRight" ||
+    code === "ShiftLeft" || code === "ShiftRight" || code === "KeyW" || code === "ArrowUp" ||
+    code === "Enter" || code === "Space"
+  ) {
+    heldCodes.add(code);
+    syncHeldKeys();
+  }
+  else if (code === "KeyS") { sound.setEnabled(true); syncSoundBtn(); }
+  else if (code === "KeyQ") { sound.setEnabled(false); syncSoundBtn(); }
+  else if (code === "KeyP") { btnPause.click(); }
+  else if (code === "Escape") {
+    game.score = 0;
+    game.enterHighScoreScreen();
+  }
+});
+
+window.addEventListener("keyup", (ev) => {
+  if (heldCodes.delete(ev.code)) syncHeldKeys();
+});
+
+// Left-click mouse to shoot while playing, or start game from title/hiscore
+window.addEventListener("mousedown", (ev) => {
+  if (ev.button !== 0) return;
+  if (ev.target && ev.target.closest && ev.target.closest("button")) return;
+  sound.init();
+  canvas.focus();
+  if (game.mode === "playing") {
+    ev.preventDefault();
+    game.mouseFire = true;
+  } else if (game.mode === "title" || (game.mode === "hiscore" && game.hiEntryIdx === 8)) {
+    if (ev.target === canvas) game.startNewGame();
+  }
+});
+
+window.addEventListener("mouseup", (ev) => {
+  if (ev.button === 0) game.mouseFire = false;
+});
+
+window.addEventListener("blur", () => {
+  heldCodes.clear();
+  syncHeldKeys();
+  game.mouseFire = false;
+  game.touchKeys.left = false;
+  game.touchKeys.right = false;
+  game.touchKeys.thrust = false;
+  game.touchKeys.fire = false;
+});
+
+// Touch controls
+for (const btn of document.querySelectorAll(".touch-btn")) {
+  const k = btn.dataset.key;
+  const down = (e) => {
+    e.preventDefault();
+    sound.init();
+    if (game.mode !== "playing" && (k === "fire" || k === "thrust")) {
+      if (game.mode === "title" || game.hiEntryIdx === 8) game.startNewGame();
+      return;
+    }
+    game.touchKeys[k] = true;
+    btn.classList.add("active");
+  };
+  const up = (e) => {
+    e.preventDefault();
+    game.touchKeys[k] = false;
+    btn.classList.remove("active");
+  };
+  btn.addEventListener("pointerdown", down);
+  btn.addEventListener("pointerup", up);
+  btn.addEventListener("pointercancel", up);
+  btn.addEventListener("pointerleave", up);
+}
+
+// Main fixed-timestep loop locked to exact BBC Micro 22.528ms tick
+let lastTime = performance.now();
+let accum = 0;
+function loop(now) {
+  const dt = Math.min(100, now - lastTime);
+  lastTime = now;
+  accum += dt;
+  while (accum >= TICK_MS) {
+    game.tick();
+    accum -= TICK_MS;
+  }
+  game.render();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

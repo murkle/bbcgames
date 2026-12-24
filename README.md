@@ -9,6 +9,8 @@ Playable BBC Micro game conversions in JavaScript and a reusable, cycle-accurate
 | --- | --- |
 | Games & Demos Launcher | <https://murkle.github.io/bbcgames/> |
 | **Knight Lore** (J2Wasm BBC Audio) | <https://murkle.github.io/bbcgames/games/knight-lore/> |
+| **Acornsoft Tetrapod** (Bug-Fixed 1984 Port + J2Wasm Audio) | <https://murkle.github.io/bbcgames/games/tetrapod/> |
+| **Galactic Firebird V2** (Bug-Fixed 1983 Port + Pixel ML + J2Wasm Audio) | <https://murkle.github.io/bbcgames/games/galactic-firebird/> |
 | **BBC Sound & Speech Demo (Google J2Wasm)** | <https://murkle.github.io/bbcgames/demos/bbc-sound/wasm.html> |
 | **BBC Sound & Speech Demo (Pure JS)** | <https://murkle.github.io/bbcgames/demos/bbc-sound/> |
 
@@ -20,8 +22,13 @@ bbcgames/
 │   └── build-wasm.yml            # Builds & verifies bbcsound.wasm from Java via Google J2Wasm
 ├── index.html                    # Root launcher page
 ├── games/
-│   └── knight-lore/
-│       └── index.html            # Knight Lore (loads ../../lib/bbc-sound/wasm/bbc_sound_wasm.js)
+│   ├── knight-lore/
+│   │   └── index.html            # Knight Lore (loads ../../lib/bbc-sound/wasm/bbc_sound_wasm.js)
+│   ├── tetrapod/
+│   │   ├── index.html            # Acornsoft Tetrapod (all 9 fixes from murkle/AcornsoftTetrapod)
+│   │   └── README.md             # Bug-fix notes & link to 6502 disassembly
+│   └── galactic-firebird/
+│       └── index.html            # Galactic Firebird V2 (MODE 2 + Pixel ML Pilot + J2Wasm audio)
 ├── demos/
 │   └── bbc-sound/
 │       ├── index.html            # Sound & Speech Demo (Pure JS)

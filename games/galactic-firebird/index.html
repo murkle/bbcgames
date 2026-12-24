@@ -1,0 +1,1937 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Galactic Firebird V2 — BBC Micro (1983)</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230c0e13'/%3E%3Crect x='2' y='4' width='2.5' height='8' rx='1' fill='%23ff5566'/%3E%3Crect x='5.5' y='4' width='2.5' height='8' rx='1' fill='%23ffb833'/%3E%3Crect x='9' y='4' width='2.5' height='8' rx='1' fill='%2344e58a'/%3E%3Crect x='12.5' y='4' width='2.5' height='8' rx='1' fill='%2338e4ff'/%3E%3C/svg%3E">
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: #07080c;
+    color: #e6ebf5;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .app {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100vw;
+    height: 100vh;
+    padding: 10px;
+    gap: 8px;
+  }
+  .topbar {
+    width: min(92vw, calc((100vh - 96px) * 1.25), 820px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: #9aa7bd;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #f4f7ff;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+  .badge {
+    font-size: 11px;
+    font-weight: 600;
+    color: #ffe066;
+    background: #221d08;
+    border: 1px solid #594b12;
+    border-radius: 4px;
+    padding: 1px 6px;
+  }
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  button.btn {
+    background: #141824;
+    color: #d6dfef;
+    border: 1px solid #2b344b;
+    border-radius: 5px;
+    padding: 4px 9px;
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  button.btn:hover { background: #1e2538; border-color: #4a5b82; }
+  button.btn.active { background: #1e3152; border-color: #4f86e8; color: #fff; }
+
+  .bezel {
+    position: relative;
+    width: min(92vw, calc((100vh - 110px) * 1.25), 820px);
+    aspect-ratio: 5 / 4;
+    background: #000;
+    border: 2px solid #232a3a;
+    border-radius: 8px;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.75), inset 0 0 0 1px #0d1018;
+    overflow: hidden;
+  }
+  canvas#screen {
+    display: block;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    background: #000;
+  }
+  .scanlines::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0) 0px,
+      rgba(0, 0, 0, 0) 2px,
+      rgba(0, 0, 0, 0.24) 2px,
+      rgba(0, 0, 0, 0.24) 4px
+    );
+  }
+  .overlay-input {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.78);
+    z-index: 10;
+  }
+  .overlay-input.open { display: flex; }
+  .name-box {
+    background: #0a0e1a;
+    border: 2px solid #00ffff;
+    border-radius: 8px;
+    padding: 18px 22px;
+    text-align: center;
+    min-width: 260px;
+    box-shadow: 0 0 24px rgba(0, 255, 255, 0.25);
+  }
+  .name-box h2 {
+    margin: 0 0 6px;
+    color: #ffff00;
+    font-size: 16px;
+    letter-spacing: 0.08em;
+  }
+  .name-box p {
+    margin: 0 0 12px;
+    color: #00ffff;
+    font-size: 13px;
+  }
+  .name-box input {
+    width: 180px;
+    background: #000;
+    color: #fff;
+    border: 1px solid #00ffff;
+    border-radius: 4px;
+    padding: 6px 10px;
+    font-family: inherit;
+    font-size: 15px;
+    text-align: center;
+    text-transform: uppercase;
+    outline: none;
+  }
+  .name-box .row {
+    margin-top: 12px;
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+  }
+  .footer {
+    width: min(92vw, calc((100vh - 96px) * 1.25), 820px);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    color: #8290a8;
+    flex-wrap: wrap;
+  }
+  .kbd {
+    display: inline-block;
+    padding: 1px 5px;
+    border-radius: 3px;
+    border: 1px solid #354059;
+    background: #131722;
+    color: #e4ecfa;
+    font-size: 11px;
+  }
+  .touch-bar {
+    display: none;
+    width: min(92vw, 820px);
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .touch-group { display: flex; gap: 10px; }
+  .touch-btn {
+    min-width: 68px;
+    height: 46px;
+    border-radius: 8px;
+    border: 1px solid #364362;
+    background: #141a28;
+    color: #f0f5ff;
+    font-family: inherit;
+    font-weight: 700;
+    font-size: 14px;
+    touch-action: none;
+  }
+  .touch-btn:active, .touch-btn.pressed {
+    background: #294170;
+    border-color: #6ea2ff;
+  }
+  .touch-btn.fire {
+    min-width: 110px;
+    background: #3a1216;
+    border-color: #8c2c34;
+    color: #ffd6d9;
+  }
+  .touch-btn.fire:active, .touch-btn.fire.pressed {
+    background: #6e1c24;
+    border-color: #ff6b78;
+  }
+  @media (pointer: coarse), (max-width: 640px) {
+    .touch-bar { display: flex; }
+    .bezel { width: min(96vw, calc((100vh - 165px) * 1.25)); }
+    .topbar, .footer { width: min(96vw, 820px); }
+  }
+
+  button.btn.ai-on { background: #103824; border-color: #2ecc71; color: #a8ffcb; }
+  .vision-hud {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    display: none;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px 8px;
+    background: rgba(6, 10, 18, 0.86);
+    border: 1px solid #2b4c6f;
+    border-radius: 6px;
+    pointer-events: none;
+    z-index: 6;
+    font-size: 10px;
+    color: #9ec5eb;
+    backdrop-filter: blur(2px);
+  }
+  .vision-hud.open { display: flex; }
+  .vision-title {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    color: #66e0ff;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+  canvas#visionCanvas {
+    display: block;
+    width: 152px;
+    height: 112px;
+    image-rendering: pixelated;
+    background: #02040a;
+    border: 1px solid #1c2c42;
+    border-radius: 3px;
+  }
+  .vision-meta {
+    display: flex;
+    justify-content: space-between;
+    color: #8fb0d1;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand">
+      <span>GALACTIC FIREBIRD V2</span>
+      <span class="badge">BBC MICRO MODE 2</span>
+    </div>
+    <div class="controls">
+      <button class="btn active" id="btnSound" title="Toggle BBC Micro SN76489 audio (M)">Sound: ON</button>
+      <button class="btn active" id="btnCrt" title="Toggle CRT scanlines">CRT: ON</button>
+      <button class="btn" id="btnPause" title="Pause / Resume (P)">Pause</button>
+      <button class="btn" id="btnAi" title="Toggle 29.9 KB pixel-only ML pilot (A)">AI: OFF</button>
+      <button class="btn" id="btnVision" title="Show what the ML model sees from screen pixels (V)">Vision</button>
+      <button class="btn" id="btnHelp" title="Show original instructions (I)">Instructions</button>
+      <button class="btn" id="btnRestart" title="Restart game">Restart</button>
+      <a class="btn" href="../../" style="text-decoration:none;">&larr; All Games</a>
+    </div>
+  </div>
+
+  <div class="bezel scanlines" id="bezel">
+    <canvas id="screen" width="320" height="256"></canvas>
+    <div class="vision-hud" id="visionHud">
+      <div class="vision-title"><span>PIXEL ML (29.9KB)</span><span id="visionAct">IDLE</span></div>
+      <canvas id="visionCanvas" width="152" height="112"></canvas>
+      <div class="vision-meta"><span>Fovea 17x14 + Motion</span><span id="visionShip">X:--</span></div>
+    </div>
+    <div class="overlay-input" id="nameOverlay">
+      <div class="name-box">
+        <h2>NEW TOP 10 SCORE!</h2>
+        <p id="finalScoreLabel">SCORE: 0</p>
+        <input id="nameInput" type="text" maxlength="8" autocomplete="off" spellcheck="false" placeholder="YOUR NAME">
+        <div class="row">
+          <button class="btn active" id="btnSaveName">Save Score</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="touch-bar" id="touchBar">
+    <div class="touch-group">
+      <button class="touch-btn" id="tLeft">&larr; Z</button>
+      <button class="touch-btn" id="tRight">X &rarr;</button>
+    </div>
+    <button class="touch-btn fire" id="tFire">FIRE</button>
+  </div>
+
+  <div class="footer">
+    <div>
+      Move: <span class="kbd">Z</span> / <span class="kbd">X</span> (or <span class="kbd">&larr;</span> <span class="kbd">&rarr;</span>)
+      &nbsp;&middot;&nbsp;
+      Fire: <span class="kbd">RETURN</span> (or <span class="kbd">SPACE</span>)
+      &nbsp;&middot;&nbsp;
+      <span class="kbd">A</span> AI Pilot &nbsp;<span class="kbd">V</span> Vision &nbsp;<span class="kbd">P</span> Pause &nbsp;<span class="kbd">M</span> Mute
+    </div>
+    <div id="statusText">Mike Chalk / Kansas City Systems (C) 1983 &mdash; Bug-Fixed JS Port</div>
+  </div>
+</div>
+
+<script src="../../lib/bbc-sound/wasm/bbc_sound_wasm.js"></script>
+<script>
+(() => {
+"use strict";
+
+// ============================================================================
+// EXACT ORIGINAL BBC MICRO DATA TABLES (extracted verbatim from FBIRD1/FBIRD2)
+// ============================================================================
+const FB_DATA = {"playerSprites":[{"rows":6,"cols":6,"odd":[0,0,0,32,0,0,0,0,16,48,0,0,0,0,16,48,0,0,0,48,48,48,48,32,0,48,48,16,48,32,0,48,0,0,16,32],"even":[0,0,16,0,0,0,0,0,48,32,0,0,0,0,48,32,0,0,16,48,48,48,48,0,16,48,32,48,48,0,16,32,0,0,48,0]},{"rows":4,"cols":1,"odd":[32,32,32,0],"even":[16,16,16,0]},{"rows":4,"cols":1,"odd":[0,0,0,0],"even":[0,0,0,0]},{"rows":6,"cols":6,"odd":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"even":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}],"firebirdSprites":[{"rows":7,"cols":4,"odd":[0,0,0,0,0,3,1,2,0,6,12,2,0,4,4,0,0,6,12,2,0,3,1,2,0,0,0,0],"even":[0,0,0,0,1,2,3,0,1,12,9,0,0,8,8,0,1,12,9,0,1,2,3,0,0,0,0,0]},{"rows":4,"cols":2,"odd":[0,0,0,2,0,8,0,0],"even":[0,0,1,0,4,0,0,0]},{"rows":4,"cols":1,"odd":[0,10,10,0],"even":[0,5,5,0]},{"rows":5,"cols":3,"odd":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"even":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}],"firebirdOrbit":[15,0,16,0,17,0,18,0,19,1,20,1,21,2,22,2,23,3,24,4,25,5,26,6,27,7,28,8,28,9,28,10,29,11,29,12,29,13,29,14,29,15,29,16,29,17,29,18,28,19,28,20,28,21,27,22,26,23,25,24,24,25,23,26,22,27,21,27,21,27,20,28,19,28,18,29,17,29,16,29,15,29,14,29,13,29,12,29,11,29,10,28,9,28,8,27,7,27,6,26,5,25,4,24,3,23,2,22,1,21,1,20,1,19,0,18,0,17,0,16,0,15,0,14,0,13,0,12,0,11,1,10,1,9,1,8,2,7,3,6,4,5,5,4,6,3,7,2,8,2,9,1,10,1,11,0,12,0,13,0],"astroSprites":[{"rows":9,"cols":6,"odd":[0,0,0,0,0,0,0,0,195,195,130,0,0,65,195,195,195,0,0,65,204,198,201,0,0,65,204,198,201,0,0,65,195,195,195,0,0,195,130,130,195,130,0,195,0,0,65,130,0,0,0,0,0,0],"even":[0,0,0,0,0,0,0,65,195,195,0,0,0,195,195,195,130,0,0,198,201,204,130,0,0,198,201,204,130,0,0,195,195,195,130,0,65,195,65,65,195,0,65,130,0,0,195,0,0,0,0,0,0,0]},{"rows":9,"cols":6,"odd":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"even":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},{"rows":9,"cols":6,"odd":[0,0,0,0,0,0,0,0,48,48,32,0,0,16,48,48,48,0,0,16,48,48,48,0,0,16,48,48,48,0,0,16,48,48,48,0,0,48,32,32,48,32,0,48,0,0,16,32,0,0,0,0,0,0],"even":[0,0,0,0,0,0,0,16,48,48,0,0,0,48,48,48,32,0,0,48,48,48,32,0,0,48,48,48,32,0,0,48,48,48,32,0,16,48,16,16,48,0,16,32,0,0,48,0,0,0,0,0,0,0]},{"rows":5,"cols":2,"odd":[0,0,0,0,170,170,255,170,85,0],"even":[0,0,0,0,170,170,255,170,85,0]}],"astroPath":[16,6,17,5,18,4,19,3,20,2,21,1,22,0,23,0,24,0,25,0,26,0,27,0,28,0,29,1,30,2,31,3,32,4,32,5,32,6,32,7,32,8,31,9,30,10,29,11,28,12,27,12,26,12,25,12,24,12,23,12,22,12,21,11,20,10,19,9,18,8,17,7,16,6,15,5,14,4,13,3,12,2,11,1,10,0,9,0,8,0,7,0,6,0,5,0,4,0,3,1,2,2,1,3,0,4,0,5,0,6,0,7,0,8,1,9,2,10,3,11,4,12,5,12,6,12,7,12,8,12,9,12,10,12,11,11,12,10,13,9,14,8,15,7],"megonSprites":[{"rows":5,"cols":2,"data":[0,0,63,63,42,21,63,63,21,42]},{"rows":4,"cols":2,"data":[63,63,42,21,63,63,21,42]},{"rows":3,"cols":2,"data":[42,21,63,63,21,42]},{"rows":2,"cols":2,"data":[63,63,21,42]},{"rows":1,"cols":2,"data":[21,42]},{"rows":5,"cols":2,"data":[0,0,48,48,48,48,48,48,48,48]},{"rows":3,"cols":12,"data":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},{"rows":3,"cols":12,"data":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,63,63,63,63,63,63,63,63,63,63,0]},{"rows":3,"cols":12,"data":[0,0,0,0,0,0,0,0,0,0,0,0,0,63,63,63,63,63,63,63,63,63,63,0,21,63,63,63,63,63,63,63,63,63,63,42]},{"rows":3,"cols":12,"data":[0,63,63,63,63,63,63,63,63,63,63,0,21,63,63,63,63,63,63,63,63,63,63,42,63,63,63,63,63,63,63,63,63,63,63,63]},{"rows":3,"cols":10,"data":[0,63,63,63,63,63,63,63,63,0,21,63,63,63,63,63,63,63,63,42,63,63,63,63,63,63,63,63,63,63]},{"rows":3,"cols":8,"data":[0,63,63,63,63,63,63,0,21,63,63,63,63,63,63,42,63,63,63,63,63,63,63,63]},{"rows":3,"cols":6,"data":[0,63,63,63,63,0,21,63,63,63,63,42,63,63,63,63,63,63]},{"rows":3,"cols":4,"data":[0,63,63,0,21,63,63,42,63,63,63,63]},{"rows":5,"cols":2,"data":[0,0,0,0,0,0,0,0,0,0]}],"palettePairs":[[4,7],[1,5],[2,3],[7,2],[8,1],[9,6],[10,12],[11,3],[15,3]],"levels":[[15,0,30,4,1,30,10,4],[20,1,35,5,2,40,15,4],[25,2,40,6,2,50,20,5],[30,3,45,7,2,60,25,5],[35,4,50,8,3,70,30,6],[40,5,55,9,3,80,35,6],[45,6,60,10,4,90,40,7],[50,7,65,10,4,100,45,8]]};
+
+const BBC_RGB = [
+  [0x00, 0x00, 0x00],
+  [0xff, 0x00, 0x00],
+  [0x00, 0xff, 0x00],
+  [0xff, 0xff, 0x00],
+  [0x00, 0x00, 0xff],
+  [0xff, 0x00, 0xff],
+  [0x00, 0xff, 0xff],
+  [0xff, 0xff, 0xff],
+];
+
+const FONT8 = {
+  ' ': [0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00],
+  '0': [0x3C,0x66,0x6E,0x76,0x66,0x66,0x3C,0x00],
+  '1': [0x18,0x38,0x18,0x18,0x18,0x18,0x7E,0x00],
+  '2': [0x3C,0x66,0x06,0x1C,0x30,0x60,0x7E,0x00],
+  '3': [0x3C,0x66,0x06,0x1C,0x06,0x66,0x3C,0x00],
+  '4': [0x0C,0x1C,0x3C,0x6C,0x7E,0x0C,0x0C,0x00],
+  '5': [0x7E,0x60,0x7C,0x06,0x06,0x66,0x3C,0x00],
+  '6': [0x3C,0x60,0x7C,0x66,0x66,0x66,0x3C,0x00],
+  '7': [0x7E,0x06,0x0C,0x18,0x30,0x30,0x30,0x00],
+  '8': [0x3C,0x66,0x66,0x3C,0x66,0x66,0x3C,0x00],
+  '9': [0x3C,0x66,0x66,0x3E,0x06,0x0C,0x38,0x00],
+  'A': [0x18,0x3C,0x66,0x66,0x7E,0x66,0x66,0x00],
+  'B': [0x7C,0x66,0x66,0x7C,0x66,0x66,0x7C,0x00],
+  'C': [0x3C,0x66,0x60,0x60,0x60,0x66,0x3C,0x00],
+  'D': [0x78,0x6C,0x66,0x66,0x66,0x6C,0x78,0x00],
+  'E': [0x7E,0x60,0x60,0x78,0x60,0x60,0x7E,0x00],
+  'F': [0x7E,0x60,0x60,0x78,0x60,0x60,0x60,0x00],
+  'G': [0x3C,0x66,0x60,0x6E,0x66,0x66,0x3E,0x00],
+  'H': [0x66,0x66,0x66,0x7E,0x66,0x66,0x66,0x00],
+  'I': [0x3C,0x18,0x18,0x18,0x18,0x18,0x3C,0x00],
+  'J': [0x1E,0x0C,0x0C,0x0C,0x6C,0x6C,0x38,0x00],
+  'K': [0x66,0x6C,0x78,0x70,0x78,0x6C,0x66,0x00],
+  'L': [0x60,0x60,0x60,0x60,0x60,0x60,0x7E,0x00],
+  'M': [0x63,0x77,0x7F,0x6B,0x63,0x63,0x63,0x00],
+  'N': [0x66,0x76,0x7E,0x7E,0x6E,0x66,0x66,0x00],
+  'O': [0x3C,0x66,0x66,0x66,0x66,0x66,0x3C,0x00],
+  'P': [0x7C,0x66,0x66,0x7C,0x60,0x60,0x60,0x00],
+  'Q': [0x3C,0x66,0x66,0x66,0x6A,0x6C,0x36,0x00],
+  'R': [0x7C,0x66,0x66,0x7C,0x6C,0x66,0x66,0x00],
+  'S': [0x3C,0x66,0x60,0x3C,0x06,0x66,0x3C,0x00],
+  'T': [0x7E,0x18,0x18,0x18,0x18,0x18,0x18,0x00],
+  'U': [0x66,0x66,0x66,0x66,0x66,0x66,0x3C,0x00],
+  'V': [0x66,0x66,0x66,0x66,0x66,0x3C,0x18,0x00],
+  'W': [0x63,0x63,0x63,0x6B,0x7F,0x77,0x63,0x00],
+  'X': [0x66,0x66,0x3C,0x18,0x3C,0x66,0x66,0x00],
+  'Y': [0x66,0x66,0x66,0x3C,0x18,0x18,0x18,0x00],
+  'Z': [0x7E,0x06,0x0C,0x18,0x30,0x60,0x7E,0x00],
+  '.': [0x00,0x00,0x00,0x00,0x00,0x18,0x18,0x00],
+  ',': [0x00,0x00,0x00,0x00,0x00,0x18,0x18,0x30],
+  '!': [0x18,0x18,0x18,0x18,0x18,0x00,0x18,0x00],
+  ':': [0x00,0x18,0x18,0x00,0x18,0x18,0x00,0x00],
+  '-': [0x00,0x00,0x00,0x7E,0x00,0x00,0x00,0x00],
+  '/': [0x02,0x06,0x0C,0x18,0x30,0x60,0x40,0x00],
+  '(': [0x0C,0x18,0x30,0x30,0x30,0x18,0x0C,0x00],
+  ')': [0x30,0x18,0x0C,0x0C,0x0C,0x18,0x30,0x00],
+  '\'':[0x18,0x18,0x30,0x00,0x00,0x00,0x00,0x00],
+  '|': [0x18,0x18,0x18,0x18,0x18,0x18,0x18,0x00],
+  '=': [0x00,0x00,0x7E,0x00,0x7E,0x00,0x00,0x00],
+  '+': [0x00,0x18,0x18,0x7E,0x18,0x18,0x00,0x00],
+};
+
+// ============================================================================
+// BBC MICRO SOUND (powered by bbc_sound.js: cycle-accurate 500 kHz SN76489,
+// BBC Sallen-Key output filter, Kaiser resampler & 100 Hz MOS SOUND/ENVELOPE)
+// ============================================================================
+class BbcSound {
+  constructor() {
+    this.enabled = true;
+    this.started = false;
+    this.engine = (typeof BBCSound !== "undefined")
+      ? new BBCSound.BBCSoundEngine({ output: "board", board: "bbc", masterGain: 1.5 })
+      : null;
+    this.defineGameEnvelopes();
+  }
+
+  defineGameEnvelopes() {
+    if (!this.engine) return;
+    // Exact Galactic Firebird V2 ENVELOPE definitions from embedded BASIC line 150
+    // ENVELOPE 1,1,10,5,-20,7,1,4,20,0,18,-1,90,20 (Player laser)
+    this.engine.defineEnvelope(1, 1,  10,   5,  -20,  7,  1,  4,  20,   0, 18, -1,  90,  20);
+    // ENVELOPE 2,1,47,-30,-100,20,20,20,127,127,0,-4,127,127 (Firebird kill warble)
+    this.engine.defineEnvelope(2, 1,  47, -30, -100, 20, 20, 20, 127, 127,  0, -4, 127, 127);
+    // ENVELOPE 4,1,-12,1,1,4,3,2,... (Extra life fanfare; pitch cycle -12x4, +1x3, +1x2)
+    this.engine.defineEnvelope(4, 1, -12,   1,    1,  4,  3,  2, 127,   0,  0, -3, 127, 127);
+  }
+
+  ensureCtx() {
+    if (!this.engine || !this.enabled) return null;
+    if (!this.started) {
+      this.started = true;
+      this.engine.start();
+    } else if (this.engine.ctx && this.engine.ctx.state === "suspended") {
+      this.engine.ctx.resume().catch(() => {});
+    }
+    return this.engine.ctx;
+  }
+
+  setEnabled(on) {
+    this.enabled = !!on;
+    if (!this.engine) return;
+    this.engine.setMuted(!this.enabled);
+    if (this.enabled) this.ensureCtx();
+    else this.engine.silence();
+  }
+
+  silence() {
+    if (this.engine) this.engine.silence();
+  }
+
+  playEffect(id) {
+    if (!this.enabled || !this.engine) return;
+    this.ensureCtx();
+    // Exact Galactic Firebird V2 SOUND table from embedded BASIC lines 180-220
+    switch (id) {
+      case 1: this.engine.sound(0x11,   2, 140,  5); break; // Firebird kill (ENVELOPE 2)
+      case 2: this.engine.sound(0x11, -15,  80,  1); break; // Megon Bomb hit/kill (fixed pitch 80, 50ms)
+      case 3: this.engine.sound(0x11, -15, 100,  1); break; // Astro Blaster hit/kill (fixed pitch 100, 50ms)
+      case 4: this.engine.sound(0x12,   4, 130, 50); break; // Extra life (ENVELOPE 4)
+      case 5: this.engine.sound(0x13,   1, 100,  1); break; // Player laser (ENVELOPE 1)
+    }
+  }
+
+  playDeathExplosion() {
+    if (!this.enabled || !this.engine) return;
+    this.ensureCtx();
+    // Original PROCGAME3 line 350: SOUND 0,-15,4,30 : SOUND &0,-15,6,30
+    this.engine.sound(0x10, -15, 4, 30);
+    this.engine.sound(0x00, -15, 6, 30);
+  }
+}
+
+class Mode2Display {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext("2d", { alpha: false });
+    this.img = this.ctx.createImageData(320, 256);
+    this.vram = new Uint8Array(0x5000);
+    this.palette = new Uint8Array(16);
+    this.flashPhase = 0;
+    this.flashCounter = 0;
+    this.resetPalette();
+  }
+
+  resetPalette() {
+    for (let i = 0; i < 16; i++) this.palette[i] = i;
+    for (const [logCol, physCol] of FB_DATA.palettePairs) {
+      this.palette[logCol & 15] = physCol & 15;
+    }
+  }
+
+  clear() {
+    this.vram.fill(0);
+  }
+
+  static encodePixelLeft(c) {
+    return ((c & 8) ? 0x80 : 0) | ((c & 4) ? 0x20 : 0) | ((c & 2) ? 0x08 : 0) | ((c & 1) ? 0x02 : 0);
+  }
+  static encodePixelRight(c) {
+    return ((c & 8) ? 0x40 : 0) | ((c & 4) ? 0x10 : 0) | ((c & 2) ? 0x04 : 0) | ((c & 1) ? 0x01 : 0);
+  }
+
+  drawTextCell(col, row, ch, fgCol = 7, bgCol = 0) {
+    const glyph = FONT8[ch] || FONT8[' '];
+    const base = row * 640 + col * 32;
+    for (let r = 0; r < 8; r++) {
+      const bits = glyph[r];
+      for (let bx = 0; bx < 4; bx++) {
+        const pL = (bits & (0x80 >> (bx * 2))) ? fgCol : bgCol;
+        const pR = (bits & (0x40 >> (bx * 2))) ? fgCol : bgCol;
+        const idx = base + bx * 8 + r;
+        if (idx >= 0 && idx < 0x5000) {
+          this.vram[idx] = Mode2Display.encodePixelLeft(pL) | Mode2Display.encodePixelRight(pR);
+        }
+      }
+    }
+  }
+
+  drawText(col, row, str, fgCol = 7, bgCol = 0) {
+    for (let i = 0; i < str.length; i++) {
+      this.drawTextCell(col + i, row, str[i], fgCol, bgCol);
+    }
+  }
+
+  plotSpriteWithCollision(x, y, rows, cols, bytes) {
+    let collision = 0;
+    const byteCol = (x & 0xfe) >> 1;
+    let curY = y & 0xff;
+    let srcIdx = 0;
+    for (let r = 0; r < rows; r++) {
+      const charRow = (curY & 0xfc) >> 2;
+      const scan = (curY & 0x03) << 1;
+      const rowBase = charRow * 640 + scan;
+      for (let c = 0; c < cols; c++) {
+        const b = bytes[srcIdx++] & 0xff;
+        const addr = rowBase + (byteCol + c) * 8;
+        if (addr >= 0 && addr + 1 < 0x5000) {
+          if (b !== 0) {
+            const tmp = b >> 2;
+            const mask = (tmp >> 2) | tmp;
+            collision |= mask & this.vram[addr];
+          }
+          this.vram[addr] = b;
+          this.vram[addr + 1] = b;
+        }
+      }
+      curY++;
+    }
+    return collision;
+  }
+
+  plotSprite(x, y, rows, cols, bytes, interlaced = false) {
+    const byteCol = (x & 0xfe) >> 1;
+    let curY = y & 0xff;
+    let srcIdx = 0;
+    for (let r = 0; r < rows; r++) {
+      const charRow = (curY & 0xfc) >> 2;
+      const scan = (curY & 0x03) << 1;
+      const rowBase = charRow * 640 + scan;
+      for (let c = 0; c < cols; c++) {
+        const b = bytes[srcIdx++] & 0xff;
+        const addr = rowBase + (byteCol + c) * 8;
+        if (addr >= 0 && addr + 1 < 0x5000) {
+          this.vram[addr] = b;
+          this.vram[addr + 1] = interlaced ? 0 : b;
+        }
+      }
+      curY++;
+    }
+  }
+
+  drawVerticalBeam(x, startY, height, byteVal) {
+    const byteCol = (x & 0xfe) >> 1;
+    let curY = startY & 0xff;
+    for (let i = 0; i < height; i++) {
+      if (curY >= 128) break;
+      const charRow = (curY & 0xfc) >> 2;
+      const scan = (curY & 0x03) << 1;
+      const addr = charRow * 640 + byteCol * 8 + scan;
+      if (addr >= 0 && addr + 1 < 0x5000) {
+        this.vram[addr] = byteVal;
+        this.vram[addr + 1] = byteVal;
+      }
+      curY++;
+    }
+  }
+
+  drawReserveBar(reserveCount) {
+    const baseOffset = 0x3348 - 0x3000;
+    for (let i = 0; i < 32; i++) {
+      const cell = baseOffset + i * 8;
+      if (cell + 6 < 0x5000) {
+        this.vram[cell + 2] = 0;
+        this.vram[cell + 3] = 0;
+        this.vram[cell + 4] = 0;
+        this.vram[cell + 5] = 0;
+      }
+    }
+    if (reserveCount <= 0) return;
+    const missing = (32 - reserveCount) & 0x1e;
+    const startOff = baseOffset + (missing << 2);
+    for (let i = 0; i < reserveCount; i++) {
+      const cell = startOff + i * 8;
+      if (cell + 6 < 0x5000) {
+        this.vram[cell + 2] = 0x54;
+        this.vram[cell + 3] = 0x54;
+        this.vram[cell + 4] = 0x54;
+        this.vram[cell + 5] = 0x54;
+      }
+    }
+  }
+
+  renderMode2() {
+    this.flashCounter++;
+    if (this.flashCounter >= 10) {
+      this.flashCounter = 0;
+      this.flashPhase ^= 1;
+    }
+
+    const lut = new Uint8Array(16 * 3);
+    for (let i = 0; i < 16; i++) {
+      let p = this.palette[i];
+      if (p >= 8) {
+        p = this.flashPhase ? ((p ^ 7) & 7) : (p & 7);
+      }
+      const rgb = BBC_RGB[p & 7];
+      lut[i * 3] = rgb[0];
+      lut[i * 3 + 1] = rgb[1];
+      lut[i * 3 + 2] = rgb[2];
+    }
+
+    const out = this.img.data;
+    const vram = this.vram;
+    for (let charRow = 0; charRow < 32; charRow++) {
+      const rowBase = charRow * 640;
+      for (let scan = 0; scan < 8; scan++) {
+        const y = (charRow << 3) | scan;
+        let dst = y * 320 * 4;
+        let src = rowBase + scan;
+        for (let col = 0; col < 80; col++, src += 8) {
+          const b = vram[src];
+          const cL = ((b & 0x80) >> 4) | ((b & 0x20) >> 3) | ((b & 0x08) >> 2) | ((b & 0x02) >> 1);
+          const cR = ((b & 0x40) >> 3) | ((b & 0x10) >> 2) | ((b & 0x04) >> 1) | (b & 0x01);
+          const oL = cL * 3;
+          const oR = cR * 3;
+          out[dst]     = lut[oL];     out[dst + 1] = lut[oL + 1]; out[dst + 2] = lut[oL + 2]; out[dst + 3] = 255;
+          out[dst + 4] = lut[oL];     out[dst + 5] = lut[oL + 1]; out[dst + 6] = lut[oL + 2]; out[dst + 7] = 255;
+          out[dst + 8] = lut[oR];     out[dst + 9] = lut[oR + 1]; out[dst + 10]= lut[oR + 2]; out[dst + 11]= 255;
+          out[dst + 12]= lut[oR];     out[dst + 13]= lut[oR + 1]; out[dst + 14]= lut[oR + 2]; out[dst + 15]= 255;
+          dst += 16;
+        }
+      }
+    }
+    this.ctx.putImageData(this.img, 0, 0);
+  }
+}
+
+class GalacticFirebirdGame {
+  constructor(canvas) {
+    this.display = new Mode2Display(canvas);
+    this.sound = new BbcSound();
+    this.mode = "TITLE";
+    this.paused = false;
+    this.tickCount = 0;
+
+    this.keys = { left: false, right: false, fire: false };
+    this.touch = { left: false, right: false, fire: false };
+
+    this.highScores = this.loadHighScores();
+    this.lastScore = 0;
+    this.pendingScoreIndex = -1;
+
+    this.score = 0;
+    this.nextExtraLife = 10000;
+    this.lives = 2;
+    this.level = 0;
+    this.savedEnemyCount = 32;
+    this.deathTimer = 0;
+
+    this.resetEngineArrays();
+  }
+
+  loadHighScores() {
+    const def = Array.from({ length: 10 }, () => ({ name: "........ ", score: 0 }));
+    try {
+      const raw = localStorage.getItem("galactic_firebird_v2_scores");
+      if (!raw) return def;
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length === 10) return parsed;
+    } catch (_) {}
+    return def;
+  }
+
+  saveHighScores() {
+    try {
+      localStorage.setItem("galactic_firebird_v2_scores", JSON.stringify(this.highScores));
+    } catch (_) {}
+  }
+
+  randByte() {
+    return (Math.random() * 256) | 0;
+  }
+
+  resetEngineArrays() {
+    this.playerX = 0x4b;
+    this.playerDead = false;
+    this.fireBurstCounter = 0;
+    this.fireRequest = false;
+    this.laserFiredThisFrame = false;
+
+    this.lasers = Array.from({ length: 3 }, () => ({ active: 0, x: 0, y: 0, dying: 0, sprite: 1 }));
+
+    this.firebirds = Array.from({ length: 8 }, () => ({
+      active: 0, x: 0, y: 0, tx: 0, ty: 0, timer: 0, cooldown: 0, sprite: 0, state: 0
+    }));
+    this.fbBombs = Array.from({ length: 12 }, () => ({ active: 0, x: 0, y: 0, sprite: 2 }));
+    this.fbTrailX = new Uint8Array(80);
+    this.fbTrailY = new Uint8Array(80);
+    this.fbAnchorX = 0x50;
+    this.fbAnchorY = 0x3c;
+    this.fbOrbitIdx = 0;
+    this.fbOrbitDir = 0;
+    this.fbAnchorTimer = 2;
+    this.fbReserve = 0;
+    this.fbActiveCount = 0;
+    this.fbWaveTarget = 32;
+    this.waveCountdown = 0xff;
+    this.spawningEnabled = false;
+
+    this.astros = Array.from({ length: 4 }, () => ({
+      active: 0, x: 0, y: 0, ax: 0, ay: 0, timer: 0, hp: 3, moveTimer: 0,
+      sprite: 0, state: 0, pathIdx: 0,
+      weaponType: 0, weaponY: 0, weaponLen: 0, weaponX: 0, weaponErasing: 0,
+      bombX: 0, bombY: 0, bombSprite: 3
+    }));
+
+    this.megons = Array.from({ length: 8 }, () => ({
+      active: 0, x: 0, y: 0, timer: 0, hp: 2, sprite: 0, state: 0
+    }));
+    this.megonCooldown = 0;
+
+    this.hitFirebird = 0;
+    this.hitMegon = 0;
+    this.hitAstro = 0;
+    this.soundToPlay = 0;
+    this.hudCounter = 0;
+  }
+
+  startNewGame() {
+    this.sound.silence();
+    this.score = 0;
+    this.nextExtraLife = 10000;
+    this.lives = 2;
+    this.level = 0;
+    this.savedEnemyCount = 32;
+    this.startLife(true);
+  }
+
+  startLife(isNewGame) {
+    this.display.clear();
+    this.display.resetPalette();
+    this.resetEngineArrays();
+    this.fbWaveTarget = isNewGame ? 32 : Math.max(1, this.savedEnemyCount);
+    this.loadLevelParams();
+    this.drawHud();
+    this.mode = "PLAYING";
+    this.paused = false;
+  }
+
+  loadLevelParams() {
+    const p = FB_DATA.levels[Math.min(this.level, FB_DATA.levels.length - 1)];
+    this.lvFbAttackRate = p[0];
+    this.lvFbKamikaze   = p[1];
+    this.lvFbBombRate   = p[2];
+    this.lvFbMaxBombs   = p[3];
+    this.lvAstroMax     = p[4];
+    this.lvAstroFire    = p[5];
+    this.lvMegonRate    = p[6];
+    this.lvMegonMax     = p[7];
+    this.waveCountdown  = 0x70;
+    this.spawningEnabled = false;
+  }
+
+  pollGamepad() {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    let left = false, right = false, fire = false;
+    for (const gp of pads) {
+      if (!gp) continue;
+      if (gp.axes[0] < -0.35 || gp.buttons[14]?.pressed) left = true;
+      if (gp.axes[0] > 0.35 || gp.buttons[15]?.pressed) right = true;
+      if (gp.buttons[0]?.pressed || gp.buttons[1]?.pressed || gp.buttons[2]?.pressed) fire = true;
+    }
+    return { left, right, fire };
+  }
+
+  stepPlayingFrame() {
+    if (this.waveCountdown > 0) {
+      this.waveCountdown--;
+      if (this.waveCountdown === 0) {
+        this.spawningEnabled = true;
+      } else if (this.waveCountdown < 0x2a && this.fbReserve < this.fbWaveTarget) {
+        this.fbReserve++;
+      }
+    } else if (this.fbReserve === 0 && this.fbActiveCount === 0) {
+      if (this.level < 7) this.level++;
+      this.fbWaveTarget = 32;
+      this.loadLevelParams();
+    }
+
+    this.hitFirebird = 0;
+    this.hitMegon = 0;
+    this.hitAstro = 0;
+    this.laserFiredThisFrame = false;
+
+    this.updateMegonBombs();
+    this.updateFirebirds();
+    this.updateAstroBlasters();
+    this.updatePlayerAndLasers();
+    this.updateScoreAndHud();
+
+    if (this.soundToPlay !== 0) {
+      this.sound.playEffect(this.soundToPlay);
+    } else if (this.laserFiredThisFrame) {
+      this.sound.playEffect(5);
+    }
+
+    if (this.playerDead) {
+      this.drawHud();
+      this.savedEnemyCount = this.fbReserve + this.fbActiveCount;
+      this.mode = "DYING";
+      this.deathTimer = 58;
+      this.sound.playDeathExplosion();
+    }
+  }
+
+  updateMegonBombs() {
+    if (this.spawningEnabled) {
+      if (this.megonCooldown > 0) {
+        this.megonCooldown--;
+      } else if (this.randByte() < this.lvMegonRate) {
+        const x = this.randByte();
+        if (x >= 0x0a && x < 0x94) {
+          for (let i = 0; i < this.lvMegonMax && i < this.megons.length; i++) {
+            const m = this.megons[i];
+            if (!m.active) {
+              m.active = 1;
+              m.state = 1;
+              m.timer = 4;
+              m.hp = 2;
+              m.x = x & 0xfe;
+              m.y = 4;
+              this.megonCooldown = 6;
+              break;
+            }
+          }
+        }
+      }
+    }
+
+    for (const m of this.megons) {
+      if (!m.active) continue;
+      if (m.state === 0) {
+        m.sprite = 0;
+        this.plotMegon(m);
+        m.y++;
+        if (m.y >= 0x7d) {
+          m.state = 3;
+          m.timer = 7;
+        }
+      } else if (m.state === 1) {
+        m.sprite = m.timer;
+        m.timer--;
+        if (m.timer === 0) m.state = 0;
+        this.plotMegon(m);
+      } else if (m.state === 2) {
+        m.sprite = 5;
+        m.timer--;
+        if (m.timer > 0) {
+          this.plotMegon(m);
+        } else if (m.hp > 0) {
+          m.state = 0;
+          this.plotMegon(m);
+        } else {
+          m.active = 0;
+          m.sprite = 14;
+          this.plotMegon(m);
+        }
+      } else if (m.state === 3) {
+        m.sprite = m.timer + 6;
+        if (m.timer >= 3) m.x = Math.max(0, m.x - 2);
+        m.timer--;
+        if (m.timer < 0) m.active = 0;
+        this.plotMegon(m);
+      }
+    }
+  }
+
+  plotMegon(m) {
+    const d = FB_DATA.megonSprites[m.sprite] || FB_DATA.megonSprites[0];
+    this.display.plotSprite(m.x, m.y, d.rows, d.cols, d.data, false);
+  }
+
+  updateFirebirds() {
+    this.fbActiveCount = 0;
+    this.display.drawReserveBar(this.fbReserve);
+
+    if (this.randByte() < this.lvFbAttackRate && this.randByte() < 0x14) {
+      for (const fb of this.firebirds) {
+        if (fb.active && fb.sprite === 0 && fb.state === 0) {
+          fb.ty = 0x7f;
+          this.pickFirebirdDiveTarget(fb);
+          break;
+        }
+      }
+    }
+
+    for (let i = 79; i >= 1; i--) {
+      this.fbTrailX[i] = this.fbTrailX[i - 1];
+      this.fbTrailY[i] = this.fbTrailY[i - 1];
+    }
+    if (this.fbOrbitDir) {
+      this.fbOrbitIdx -= 2;
+      if (this.fbOrbitIdx < 0) { this.fbOrbitIdx = 0x9e; this.fbAnchorTimer++; }
+    } else {
+      this.fbOrbitIdx += 2;
+      if (this.fbOrbitIdx >= 0xa0) { this.fbOrbitIdx = 0; this.fbAnchorTimer++; }
+    }
+    this.fbTrailX[0] = (this.fbAnchorX + FB_DATA.firebirdOrbit[this.fbOrbitIdx]) & 0xff;
+    this.fbTrailY[0] = (this.fbAnchorY + FB_DATA.firebirdOrbit[this.fbOrbitIdx + 1]) & 0xff;
+
+    for (let idx = 0; idx < 8; idx++) {
+      const fb = this.firebirds[idx];
+      if (!fb.active) {
+        if (fb.timer > 0) {
+          fb.timer--;
+        } else if (this.spawningEnabled && this.fbReserve > 0) {
+          this.fbReserve--;
+          if (this.fbReserve === 0) this.lvFbAttackRate = 0xc8;
+          fb.active = 1;
+          fb.x = (this.fbReserve & 1) ? (0x50 + this.fbReserve) : (0x50 - this.fbReserve);
+          fb.y = 5;
+          fb.sprite = 1;
+          fb.state = 3;
+        }
+      } else {
+        this.fbActiveCount++;
+        if (fb.cooldown > 0) fb.cooldown--;
+
+        if (fb.state === 4) {
+          if (fb.timer > 0) {
+            fb.timer--;
+            fb.sprite = 3 + fb.timer;
+          } else {
+            fb.active = 0;
+            fb.sprite = 0;
+            fb.state = 0;
+          }
+        } else if (fb.state === 3) {
+          if (fb.x === fb.tx && fb.y === fb.ty) {
+            fb.sprite = 0;
+            fb.state = 0;
+          }
+          fb.tx = this.fbTrailX[idx * 10];
+          fb.ty = this.fbTrailY[idx * 10];
+          this.stepTowardsTarget(fb);
+        } else if (fb.state === 0) {
+          fb.tx = this.fbTrailX[idx * 10];
+          fb.ty = this.fbTrailY[idx * 10];
+          this.stepTowardsTarget(fb);
+        } else {
+          if (fb.y >= 0x7f) {
+            fb.active = 0;
+            fb.timer = 0x14;
+            fb.state = 0;
+            fb.sprite = 0;
+          } else {
+            if (fb.timer > 0) fb.timer--;
+            else this.pickFirebirdDiveTarget(fb);
+            this.stepTowardsTarget(fb);
+          }
+        }
+      }
+    }
+
+    if (this.randByte() < this.fbAnchorTimer) {
+      const nx = this.randByte();
+      if (nx < 0x7e) {
+        this.fbAnchorX = nx;
+        this.fbAnchorY = (this.randByte() & 0x3f) + 8;
+        this.fbOrbitDir = this.randByte() & 1;
+        this.fbAnchorTimer = 2;
+      }
+    }
+
+    if (this.randByte() < this.lvFbBombRate) {
+      const slot = this.randByte() & 7;
+      const fb = this.firebirds[slot];
+      if (fb.active && fb.cooldown === 0 && fb.sprite === 0 && fb.state === 0) {
+        fb.cooldown = 4;
+        for (let i = 0; i < this.lvFbMaxBombs && i < this.fbBombs.length; i++) {
+          const b = this.fbBombs[i];
+          if (!b.active) {
+            b.active = 1;
+            b.x = ((fb.x & 1) ? fb.x : fb.x + 1) + 4;
+            b.y = fb.y + 4;
+            b.sprite = 2;
+            break;
+          }
+        }
+      }
+    }
+    for (const b of this.fbBombs) {
+      if (!b.active) continue;
+      if (b.y >= 0x7f) {
+        b.active = 0;
+      } else {
+        b.y++;
+        this.plotFirebirdObj(b);
+      }
+    }
+
+    for (const fb of this.firebirds) {
+      if (fb.active) this.plotFirebirdObj(fb);
+    }
+  }
+
+  pickFirebirdDiveTarget(fb) {
+    fb.timer = (this.randByte() & 7) + 8;
+    const isKamikaze = (this.randByte() & 7) < this.lvFbKamikaze;
+    if (isKamikaze) {
+      fb.state = 2;
+      fb.tx = Math.max(2, Math.min(0x96, this.playerX + (this.randByte() & 0x0f) - 3));
+    } else {
+      fb.state = 1;
+      let rx = this.randByte();
+      if (rx >= 0x9b) rx = (rx & 0x7f) + (this.randByte() & 0x0f) + 0x0d;
+      fb.tx = Math.min(0x96, rx);
+    }
+  }
+
+  stepTowardsTarget(obj) {
+    if (obj.x < obj.tx) obj.x++;
+    else if (obj.x > obj.tx) obj.x--;
+    if (obj.y < obj.ty) obj.y++;
+    else if (obj.y > obj.ty) obj.y--;
+  }
+
+  plotFirebirdObj(obj) {
+    if (obj.sprite >= 4) {
+      const off = this.randByte() & 0x3f;
+      const slice = FB_DATA.firebirdOrbit.slice(off, off + 15);
+      while (slice.length < 15) slice.push(0);
+      this.display.plotSprite(obj.x, obj.y, 5, 3, slice, false);
+      return;
+    }
+    const d = FB_DATA.firebirdSprites[obj.sprite];
+    const bytes = (obj.x & 1) ? d.odd : d.even;
+    this.display.plotSprite(obj.x, obj.y, d.rows, d.cols, bytes, false);
+  }
+
+  updateAstroBlasters() {
+    if (this.spawningEnabled && this.randByte() < 0x14) {
+      for (let i = 0; i < this.lvAstroMax && i < this.astros.length; i++) {
+        const a = this.astros[i];
+        if (!a.active) {
+          const rx = this.randByte();
+          const ry = this.randByte();
+          if (rx < 0x74 && ry < 0x50) {
+            a.active = 1;
+            a.x = rx; a.y = ry + 4;
+            a.ax = rx; a.ay = ry + 4;
+            a.moveTimer = (this.randByte() & 0x3f) + 0x3f;
+            a.state = 0;
+            a.timer = 0x50;
+            a.hp = 3;
+            a.pathIdx = 0;
+            a.weaponType = 0;
+          }
+          break;
+        }
+      }
+    }
+
+    for (const a of this.astros) {
+      if (a.weaponType === 2) {
+        const d = FB_DATA.astroSprites[3];
+        this.display.plotSprite(a.bombX, a.bombY, d.rows, d.cols, d.even, false);
+        a.bombY += 2;
+        if (a.bombY >= 0x80) a.weaponType = 0;
+      }
+    }
+
+    for (const a of this.astros) {
+      if (!a.active) continue;
+      if (a.state === 3) {
+        a.sprite = 0;
+        this.plotAstro(a, false);
+      } else if (a.state === 2) {
+        a.sprite = 2;
+        if (a.timer > 0) {
+          a.timer--;
+          this.stepAstroOrbit(a, false);
+        } else if (a.hp > 0) {
+          this.stepAstroOrbit(a, false);
+          a.state = 0;
+        } else {
+          a.active = 0;
+          a.sprite = 1;
+          this.stepAstroOrbit(a, false);
+        }
+      } else {
+        a.sprite = 0;
+        if (a.timer > 0) a.timer--;
+        this.stepAstroOrbit(a, true);
+      }
+    }
+
+    if (this.randByte() < 0x80 && this.randByte() < this.lvAstroFire) {
+      const a = this.astros[this.randByte() & 3];
+      if (a.active && a.weaponType === 0 && a.state === 0 && (a.x & 1) === 0 && a.timer === 0) {
+        if ((this.randByte() & 7) < 2) {
+          a.weaponType = 1;
+          a.weaponX = a.x + 4;
+          a.weaponY = a.y + 5;
+          a.weaponLen = 4;
+          a.weaponErasing = 0;
+          a.state = 3;
+        } else {
+          a.weaponType = 2;
+          a.bombX = a.x + 4;
+          a.bombY = a.y + 5;
+          a.bombSprite = 3;
+        }
+      }
+    }
+
+    for (const a of this.astros) {
+      if (a.weaponType !== 1) continue;
+      this.display.drawVerticalBeam(a.weaponX, a.weaponY + 4, a.weaponLen, 0x45);
+      if (a.weaponErasing) {
+        this.display.drawVerticalBeam(a.weaponX, a.weaponY, 6, 0x00);
+      }
+      if (a.weaponY + a.weaponLen < 0x7f) {
+        a.weaponLen += 4;
+      } else {
+        a.weaponErasing = 1;
+        a.weaponY += 2;
+        if (a.weaponY >= 0x7c) {
+          this.display.drawVerticalBeam(a.weaponX, a.weaponY - 2, 8, 0x00);
+          a.weaponType = 0;
+          a.state = 0;
+        } else if (a.state === 3) {
+          a.state = 0;
+          a.moveTimer = 0;
+        }
+      }
+    }
+  }
+
+  stepAstroOrbit(a, interlaced) {
+    if (a.moveTimer === 0) {
+      const rx = this.randByte();
+      const ry = this.randByte();
+      if (rx < 0x74 && ry < 0x50) {
+        a.ax = rx; a.ay = ry + 4;
+        a.moveTimer = (this.randByte() & 0x3f) + 0x3f;
+      }
+    } else {
+      a.moveTimer--;
+    }
+    a.pathIdx = (a.pathIdx + 1) % 72;
+    const tx = a.ax + FB_DATA.astroPath[a.pathIdx * 2];
+    const ty = a.ay + FB_DATA.astroPath[a.pathIdx * 2 + 1];
+    if (a.x < tx) a.x++;
+    else if (a.x > tx) a.x--;
+    if (a.y < ty) a.y++;
+    else if (a.y > ty) a.y--;
+    this.plotAstro(a, interlaced);
+  }
+
+  plotAstro(a, interlaced) {
+    const d = FB_DATA.astroSprites[a.sprite];
+    const bytes = (a.x & 1) ? d.odd : d.even;
+    this.display.plotSprite(a.x, a.y, d.rows, d.cols, bytes, interlaced);
+  }
+
+  updatePlayerAndLasers() {
+    const gp = this.pollGamepad();
+    const goLeft  = this.keys.left  || this.touch.left  || gp.left;
+    const goRight = this.keys.right || this.touch.right || gp.right;
+    const goFire  = this.keys.fire  || this.touch.fire  || gp.fire;
+
+    if (goLeft && this.playerX > 0) this.playerX--;
+    if (goRight && this.playerX < 0x96) this.playerX++;
+
+    const pDesc = FB_DATA.playerSprites[0];
+    const pBytes = (this.playerX & 1) ? pDesc.odd : pDesc.even;
+    const shipHit = this.display.plotSpriteWithCollision(this.playerX, 0x7a, pDesc.rows, pDesc.cols, pBytes);
+    if (shipHit !== 0) {
+      this.playerDead = true;
+    }
+
+    if (!goFire) {
+      this.fireBurstCounter = 0;
+      this.fireRequest = false;
+    } else {
+      if (this.fireBurstCounter === 0) this.fireBurstCounter = 0x10;
+      this.fireBurstCounter--;
+      if (this.fireBurstCounter === 0x0f || this.fireBurstCounter === 0x0a || this.fireBurstCounter === 0x05) {
+        this.fireRequest = true;
+      } else {
+        if (this.fireBurstCounter < 0x05) this.fireBurstCounter = 1;
+        this.fireRequest = false;
+      }
+    }
+
+    for (let step = 0; step < 4; step++) {
+      this.stepLasersOnce();
+    }
+  }
+
+  stepLasersOnce() {
+    for (const l of this.lasers) {
+      if (!l.active) {
+        if (!this.fireRequest) continue;
+        this.fireRequest = false;
+        l.active = 1;
+        let lx = this.playerX + 6;
+        if ((lx & 1) === 0) lx -= 2;
+        l.x = Math.max(0, lx);
+        l.y = 0x79;
+        l.dying = 0;
+        l.sprite = 1;
+        this.laserFiredThisFrame = true;
+      }
+      if (l.dying) {
+        l.active = 0;
+        l.sprite = 2;
+        this.plotLaser(l);
+        continue;
+      }
+      l.y--;
+      if (l.y <= 4) {
+        l.dying = 1;
+      }
+      const hit = this.plotLaser(l);
+      if (hit !== 0) {
+        l.dying = 1;
+        this.checkLaserCollision(l.x + 1, l.y);
+      }
+    }
+  }
+
+  plotLaser(l) {
+    const d = FB_DATA.playerSprites[l.sprite];
+    const bytes = (l.x & 1) ? d.odd : d.even;
+    return this.display.plotSpriteWithCollision(l.x, l.y, d.rows, d.cols, bytes);
+  }
+
+  checkLaserCollision(lx, ly) {
+    for (const fb of this.firebirds) {
+      if (!fb.active || fb.sprite !== 0) continue;
+      if (lx >= fb.x && lx <= fb.x + 7 && ly >= fb.y && ly <= fb.y + 6) {
+        fb.timer = 0x10;
+        fb.sprite = 0x10;
+        fb.state = 4;
+        if (fb.x & 1) fb.x += 2;
+        fb.y++;
+        this.hitFirebird = 1;
+        return;
+      }
+    }
+    for (const m of this.megons) {
+      if (!m.active || m.state !== 0) continue;
+      if (lx >= m.x && lx <= m.x + 4 && ly >= m.y && ly <= m.y + 6) {
+        m.state = 2;
+        m.timer = 4;
+        if (m.hp > 0) m.hp--;
+        this.hitMegon = m.hp + 1;
+        return;
+      }
+    }
+    for (const a of this.astros) {
+      if (!a.active || a.sprite !== 0) continue;
+      if (lx >= a.x && lx <= a.x + 12 && ly >= a.y && ly <= a.y + 9) {
+        a.state = 2;
+        a.timer = 4;
+        if (a.hp > 0) a.hp--;
+        this.hitAstro = a.hp + 1;
+        return;
+      }
+    }
+  }
+
+  addScore(pts) {
+    this.score = (this.score + pts) % 1000000;
+    if (this.score >= this.nextExtraLife) {
+      this.nextExtraLife += 10000;
+      if (this.lives < 99) this.lives++;
+      this.soundToPlay = 4;
+    }
+  }
+
+  updateScoreAndHud() {
+    this.soundToPlay = 0;
+    if (this.hitFirebird) {
+      this.soundToPlay = 1;
+      this.addScore(50);
+    }
+    if (this.hitMegon) {
+      if (this.soundToPlay !== 4) this.soundToPlay = 2;
+      if (this.hitMegon === 1) this.addScore(125);
+    }
+    if (this.hitAstro) {
+      if (this.soundToPlay !== 4) this.soundToPlay = 3;
+      if (this.hitAstro === 1) this.addScore(250);
+    }
+
+    this.hudCounter = (this.hudCounter + 1) & 3;
+    if (this.hudCounter === 0) {
+      this.drawHud();
+    }
+  }
+
+  drawHud() {
+    const scoreStr = String(this.score).padStart(6, " ");
+    const livesStr = String(Math.max(0, this.lives)).padStart(2, " ");
+    this.display.drawText(0, 1, scoreStr, 7, 0);
+    this.display.drawText(15, 1, livesStr, 7, 0);
+  }
+
+  stepDyingFrame() {
+    this.deathTimer--;
+    if (this.deathTimer > 20) {
+      for (let i = 0; i < 16; i++) {
+        this.display.palette[i] = (Math.random() < 0.5) ? 0 : 1;
+      }
+    } else if (this.deathTimer === 20) {
+      this.display.palette[0] = 0;
+      for (let i = 1; i < 16; i++) this.display.palette[i] = 1;
+    } else if (this.deathTimer === 10) {
+      this.display.clear();
+    } else if (this.deathTimer <= 0) {
+      this.lives--;
+      if (this.lives >= 0) {
+        this.startLife(false);
+      } else {
+        this.lastScore = this.score;
+        this.checkHighScore();
+      }
+    }
+  }
+
+  checkHighScore() {
+    if (this.score > 0) {
+      let idx = -1;
+      for (let i = 0; i < 10; i++) {
+        if (this.highScores[i].score <= this.score) { idx = i; break; }
+      }
+      if (idx >= 0) {
+        this.pendingScoreIndex = idx;
+        this.mode = "NAME_ENTRY";
+        openNameOverlay(this.score);
+        return;
+      }
+    }
+    this.mode = "HIGHSCORES";
+  }
+
+  commitHighScore(rawName) {
+    const idx = this.pendingScoreIndex;
+    if (idx >= 0 && idx < 10) {
+      const clean = (rawName || "PLAYER").toUpperCase().slice(0, 8).padEnd(9, " ");
+      for (let j = 9; j > idx; j--) {
+        this.highScores[j] = this.highScores[j - 1];
+      }
+      this.highScores[idx] = { name: clean, score: this.score };
+      this.saveHighScores();
+    }
+    this.pendingScoreIndex = -1;
+    this.mode = "HIGHSCORES";
+  }
+
+  drawTeletext(lines) {
+    const ctx = this.display.ctx;
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, 0, 320, 256);
+    const blinkOn = ((this.tickCount >> 4) & 1) === 0;
+
+    for (const item of lines) {
+      if (item.flash && !blinkOn) continue;
+      if (item.bg) {
+        ctx.fillStyle = item.bg;
+        ctx.fillRect(item.x * 8, item.y * 10 - 1, (item.bgW || item.text.length) * 8, item.doubleH ? 20 : 10);
+      }
+      const scaleY = item.doubleH ? 2 : 1;
+      const color = item.color || "#ffffff";
+      ctx.fillStyle = color;
+      const str = item.text.toUpperCase();
+      for (let i = 0; i < str.length; i++) {
+        const glyph = FONT8[str[i]] || FONT8[' '];
+        const px = (item.x + i) * 8;
+        const py = item.y * 10;
+        for (let r = 0; r < 8; r++) {
+          const bits = glyph[r];
+          if (!bits) continue;
+          for (let b = 0; b < 8; b++) {
+            if (bits & (0x80 >> b)) {
+              ctx.fillRect(px + b, py + r * scaleY, 1, scaleY);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  renderCurrentScreen() {
+    this.tickCount++;
+    if (this.mode === "PLAYING" || this.mode === "DYING") {
+      this.display.renderMode2();
+      if (this.paused && this.mode === "PLAYING") {
+        const ctx = this.display.ctx;
+        ctx.fillStyle = "rgba(0,0,0,0.6)";
+        ctx.fillRect(96, 110, 128, 34);
+        ctx.strokeStyle = "#ffff00";
+        ctx.strokeRect(96, 110, 128, 34);
+        this.drawOverlayText("PAUSED", 136, 123, "#ffff00");
+      }
+      return;
+    }
+
+    if (this.mode === "TITLE") {
+      this.drawTeletext([
+        { x: 1,  y: 1,  text: "//////////////////////////////////////", color: "#0000ff" },
+        { x: 7,  y: 2,  text: "GALACTIC FIREBIRD", color: "#ffff00", doubleH: true },
+        { x: 24, y: 5,  text: "MIKE CHALK", color: "#ffffff" },
+        { x: 26, y: 6,  text: "(C) 1983", color: "#ffffff" },
+        { x: 1,  y: 9,  text: "FOR INFORMATION", color: "#ffffff" },
+        { x: 2,  y: 10, text: "ON BBC MICRO", color: "#ffffff" },
+        { x: 4,  y: 11, text: "SOFTWARE", color: "#ffffff" },
+        { x: 1,  y: 12, text: "PLEASE CONTACT", color: "#ffffff" },
+        { x: 18, y: 8,  text: "---------------------", color: "#00ff00" },
+        { x: 19, y: 10, text: "KANSAS CITY SYSTEMS", color: "#00ffff" },
+        { x: 24, y: 11, text: "UNIT 3", color: "#00ffff" },
+        { x: 19, y: 12, text: "SUTTON SPRINGS WOOD", color: "#00ffff" },
+        { x: 19, y: 13, text: "CHESTERFIELD S445XF", color: "#00ffff" },
+        { x: 21, y: 15, text: "TEL 0246 850357", color: "#00ffff" },
+        { x: 18, y: 16, text: "---------------------", color: "#00ff00" },
+        { x: 1,  y: 18, text: "||||||||||||||||||||||||||||||||||||||", color: "#ff0000" },
+        { x: 3,  y: 20, text: "USE Z / X OR ARROWS TO MOVE AND", color: "#ffffff" },
+        { x: 5,  y: 21, text: "RETURN OR SPACE TO FIRE LASER", color: "#ffffff" },
+        { x: 5,  y: 23, text: "PRESS RETURN OR K TO START", color: "#00ff00", flash: true },
+        { x: 6,  y: 24, text: "PRESS I FOR INSTRUCTIONS", color: "#00ffff" },
+      ]);
+      return;
+    }
+
+    if (this.mode === "INSTRUCTIONS_1") {
+      this.drawTeletext([
+        { x: 10, y: 1,  text: "GALACTIC FIREBIRD", color: "#ff0000", bg: "#ffff00", bgW: 19, doubleH: true },
+        { x: 1,  y: 4,  text: "IT IS INCREDIBLE HOW THE FIREBIRDS", color: "#00ffff" },
+        { x: 1,  y: 5,  text: "PEEL AWAY, CIRCLE AROUND IN NUMEROUS", color: "#00ffff" },
+        { x: 1,  y: 6,  text: "POSITIONS, THEN SUDDENLY SWEEP IN TO", color: "#00ffff" },
+        { x: 1,  y: 7,  text: "ATTACK, RAINING DOWN THEIR BOMBS.", color: "#00ffff" },
+        { x: 1,  y: 9,  text: "WITHOUT WARNING THEY'LL TAKE KAMIKAZE", color: "#00ffff" },
+        { x: 1,  y: 10, text: "ACTION AND COME STRAIGHT FOR YOU!", color: "#00ffff" },
+        { x: 1,  y: 12, text: "THEN COME THE ASTRO BLASTERS, FIRING", color: "#00ffff" },
+        { x: 1,  y: 13, text: "A SOLID ENERGY BOLT AND SUPER BOMBS.", color: "#00ffff" },
+        { x: 1,  y: 14, text: "THEY REQUIRE 4 HITS TO DESTROY!", color: "#00ffff" },
+        { x: 1,  y: 16, text: "FINALLY COME THE MEGON BOMBS - 3 HITS", color: "#00ffff" },
+        { x: 1,  y: 17, text: "TO DESTROY, WITH SPREADING EXPLOSIONS", color: "#00ffff" },
+        { x: 1,  y: 18, text: "ACROSS THE BOTTOM OF THE SCREEN.", color: "#00ffff" },
+        { x: 1,  y: 20, text: "EXTRA LIFE AWARDED EVERY 10,000 PTS!", color: "#ffff00" },
+        { x: 1,  y: 22, text: "--------------------------------------", color: "#ff0000" },
+        { x: 7,  y: 23, text: "PRESS ANY KEY TO CONTINUE", color: "#00ff00", flash: true },
+      ]);
+      return;
+    }
+
+    if (this.mode === "HIGHSCORES" || this.mode === "NAME_ENTRY") {
+      const lines = [
+        { x: 19, y: 1,  text: "(C) MIKE CHALK 1983", color: "#ffffff" },
+        { x: 19, y: 2,  text: "KANSAS CITY SYSTEMS", color: "#ffffff" },
+        { x: 2,  y: 4,  text: "GALACTIC FIREBIRD", color: "#ff0000", bg: "#ffff00", bgW: 19, doubleH: true },
+        { x: 5,  y: 8,  text: "TOP 10 SCORES", color: "#ffff00" },
+        { x: 2,  y: 9,  text: "////////////////////", color: "#ff0000" },
+      ];
+      for (let i = 0; i < 10; i++) {
+        const entry = this.highScores[i];
+        const sc = String(entry.score).padStart(6, " ");
+        lines.push({ x: 3, y: 10 + i, text: `${entry.name}${sc}`, color: "#ffffff" });
+      }
+      lines.push({ x: 2,  y: 20, text: "||||||||||||||||||||", color: "#ff0000" });
+      lines.push({ x: 3,  y: 22, text: `LAST SCORE ${String(this.lastScore).padStart(6, " ")}`, color: "#ffff00" });
+      lines.push({ x: 7,  y: 24, text: "PRESS ANY KEY TO PLAY AGAIN", color: "#00ffff", flash: true });
+      this.drawTeletext(lines);
+    }
+  }
+
+  drawOverlayText(str, px, py, color) {
+    const ctx = this.display.ctx;
+    ctx.fillStyle = color;
+    for (let i = 0; i < str.length; i++) {
+      const glyph = FONT8[str[i]] || FONT8[' '];
+      for (let r = 0; r < 8; r++) {
+        for (let b = 0; b < 8; b++) {
+          if (glyph[r] & (0x80 >> b)) ctx.fillRect(px + i * 8 + b, py + r, 1, 1);
+        }
+      }
+    }
+  }
+}
+
+const canvas = document.getElementById("screen");
+const bezel = document.getElementById("bezel");
+const nameOverlay = document.getElementById("nameOverlay");
+const nameInput = document.getElementById("nameInput");
+const finalScoreLabel = document.getElementById("finalScoreLabel");
+const btnSound = document.getElementById("btnSound");
+const btnCrt = document.getElementById("btnCrt");
+const btnPause = document.getElementById("btnPause");
+const btnHelp = document.getElementById("btnHelp");
+const btnRestart = document.getElementById("btnRestart");
+const btnSaveName = document.getElementById("btnSaveName");
+const statusText = document.getElementById("statusText");
+
+const game = new GalacticFirebirdGame(canvas);
+
+function openNameOverlay(score) {
+  finalScoreLabel.textContent = `SCORE: ${score}`;
+  nameInput.value = aiEnabled ? "ML-30KB" : "";
+  nameOverlay.classList.add("open");
+  setTimeout(() => nameInput.focus(), 30);
+}
+
+function submitName() {
+  nameOverlay.classList.remove("open");
+  game.commitHighScore(nameInput.value);
+}
+
+btnSaveName.addEventListener("click", submitName);
+nameInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); submitName(); }
+});
+
+btnSound.addEventListener("click", () => {
+  game.sound.setEnabled(!game.sound.enabled);
+  btnSound.textContent = `Sound: ${game.sound.enabled ? "ON" : "OFF"}`;
+  btnSound.classList.toggle("active", game.sound.enabled);
+});
+
+btnCrt.addEventListener("click", () => {
+  const on = bezel.classList.toggle("scanlines");
+  btnCrt.textContent = `CRT: ${on ? "ON" : "OFF"}`;
+  btnCrt.classList.toggle("active", on);
+});
+
+btnPause.addEventListener("click", () => {
+  if (game.mode === "PLAYING") {
+    game.paused = !game.paused;
+    if (game.paused) game.sound.silence();
+    btnPause.classList.toggle("active", game.paused);
+    btnPause.textContent = game.paused ? "Resume" : "Pause";
+  }
+});
+
+btnHelp.addEventListener("click", () => {
+  if (game.mode === "INSTRUCTIONS_1") game.mode = "TITLE";
+  else if (game.mode !== "NAME_ENTRY") game.mode = "INSTRUCTIONS_1";
+});
+
+btnRestart.addEventListener("click", () => {
+  nameOverlay.classList.remove("open");
+  game.sound.ensureCtx();
+  game.startNewGame();
+  btnPause.classList.remove("active");
+  btnPause.textContent = "Pause";
+});
+
+canvas.addEventListener("click", () => {
+  game.sound.ensureCtx();
+  if (game.mode === "TITLE" || game.mode === "HIGHSCORES") game.startNewGame();
+  else if (game.mode === "INSTRUCTIONS_1") game.mode = "TITLE";
+});
+
+window.addEventListener("keydown", (e) => {
+  if (game.mode === "NAME_ENTRY") return;
+  const code = e.code;
+  if (["ArrowLeft","ArrowRight","Space","Enter","Tab"].includes(code)) e.preventDefault();
+
+  game.sound.ensureCtx();
+
+  if (code === "KeyM") { btnSound.click(); return; }
+  if (code === "KeyA") { btnAi.click(); return; }
+  if (code === "KeyV") { btnVision.click(); return; }
+  if (code === "KeyP" && game.mode === "PLAYING") { btnPause.click(); return; }
+
+  if (game.mode === "TITLE") {
+    if (code === "KeyI") { game.mode = "INSTRUCTIONS_1"; return; }
+    if (code === "KeyK" || code === "KeyJ" || code === "Enter" || code === "Space") {
+      game.startNewGame();
+    }
+    return;
+  }
+  if (game.mode === "INSTRUCTIONS_1") {
+    game.mode = "TITLE";
+    return;
+  }
+  if (game.mode === "HIGHSCORES") {
+    game.startNewGame();
+    return;
+  }
+
+  if (code === "KeyZ" || code === "ArrowLeft")  game.keys.left = true;
+  if (code === "KeyX" || code === "ArrowRight") game.keys.right = true;
+  if (code === "Enter" || code === "Space" || code === "Tab") game.keys.fire = true;
+});
+
+window.addEventListener("keyup", (e) => {
+  const code = e.code;
+  if (code === "KeyZ" || code === "ArrowLeft")  game.keys.left = false;
+  if (code === "KeyX" || code === "ArrowRight") game.keys.right = false;
+  if (code === "Enter" || code === "Space" || code === "Tab") game.keys.fire = false;
+});
+
+function bindTouch(id, field) {
+  const el = document.getElementById(id);
+  const down = (e) => {
+    e.preventDefault();
+    game.sound.ensureCtx();
+    el.classList.add("pressed");
+    game.touch[field] = true;
+    if (game.mode === "TITLE" || game.mode === "HIGHSCORES") game.startNewGame();
+    else if (game.mode === "INSTRUCTIONS_1") game.mode = "TITLE";
+  };
+  const up = (e) => {
+    e.preventDefault();
+    el.classList.remove("pressed");
+    game.touch[field] = false;
+  };
+  el.addEventListener("pointerdown", down);
+  el.addEventListener("pointerup", up);
+  el.addEventListener("pointercancel", up);
+  el.addEventListener("pointerleave", up);
+}
+bindTouch("tLeft", "left");
+bindTouch("tRight", "right");
+bindTouch("tFire", "fire");
+
+
+// ============================================================================
+// TINY PIXEL-ONLY ML AGENT (30607 bytes = 29.89 KB int8 quantized MLP)
+// Sees ONLY the rendered 320x256 <canvas> RGBA pixels via ctx.getImageData().
+// Reads ZERO internal game state (no enemy coordinates, no playerX, no arrays).
+// Architecture: 576 pure pixel inputs -> 49 (36 learned + 13 weight-space ReLU) -> 41 (28 + 13 ReLU) -> 6 actions
+// ============================================================================
+const AI_MODEL_B64 = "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AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJFB0dHQAAAAAAAAAAAAAAADRUZnFxAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAdHR0UCQAAAAAAAAAAAAAAAHFxZlQ0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAHQAAAAAAAAAAAAAAAAAAAAA0AAAAAAAAAAAAAAAAAAAAAE8AAAAAAAAAAAAAAAAAAAAAawAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAHQAAAAAAAAAAAAAAAAAAAAA0AAAAAAAAAAAAAAAAAAAAAE8AAAAAAAAAAAAAAAAAAAAAawAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAwMAAAAAAAAAAAAAAAAAAAMDAwAAAAAAAAAAAAAAAAAAAwMDAAAAAAAAAAAAAAAAAAADAwMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAjwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMDAwAAAAAAAAAAAAAAAAAAAwMDAAAAAAAAAAAAAAAAAAADAwMAAAAAAAAAAAAAAAAAAAMDAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOrERwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABYxxAAAAAAAAAAAJzInAAAAAAAAAAAAAAAAAAAnMicAAAAAAAAAAAAAAAAAACcyJwAAAAAAAAAAAAAAAAAAJzInAAAAAAAAAAAAAAAAAAAnMicAAAAAAAAAAAAAAAAAACcyJwAAAAAAAAAAAAAAAAAAJzInAAAAAAAAAAAAAAAAAAAbIxsAAAAAAAAAAAAAAAAAABsjGwAAAAAAAAAAAAAAAAAAGyMbAAAAAAAAAAAAAAAAAAAbIxsAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIIAAAQEBgYG8eMAAAAAAAAAAAAABAQGBgbx4wAAAAAAAAAAAAAEBAYGBvHjAAAAAAAAAAAAAAQEBgYG8eMAAAAAAAAAAAAABAQGBgbx4wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOPxBgYGBAQAAAAAAAAAAAAA4/EGBgYEBAAAAAAAAAAAAADj8QYGBgQEAAAAAAAAAAAAAOPxBgYGBAQAAAAAAAAAAAAA4/EGBgYEBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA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";
+const AI_ACT_NAMES = ["IDLE", "LEFT", "RIGHT", "FIRE", "L+FIRE", "R+FIRE"];
+
+class PixelRetina {
+  constructor() {
+    this.prevGrid = new Float32Array(40 * 14);
+    this.currGrid = new Float32Array(40 * 14);
+    this.shipCol = 20;
+    this.lastFeat = new Float32Array(576);
+  }
+  reset() {
+    this.prevGrid.fill(0);
+    this.currGrid.fill(0);
+    this.shipCol = 20;
+    this.lastFeat.fill(0);
+  }
+  observe(rgba, prevFireFlag) {
+    // 1. Locate own white ship strictly from bottom strip RGB pixels (y=244..255)
+    let whiteSumX = 0, whiteCount = 0;
+    for (let y = 244; y < 256; y += 2) {
+      const rowOff = y * 320 * 4;
+      for (let x = 0; x < 320; x += 2) {
+        const i = rowOff + x * 4;
+        if (rgba[i] >= 240 && rgba[i + 1] >= 240 && rgba[i + 2] >= 240) {
+          whiteSumX += x;
+          whiteCount++;
+        }
+      }
+    }
+    if (whiteCount >= 4) {
+      this.shipCol = Math.max(0, Math.min(39, Math.round((whiteSumX / whiteCount) / 8)));
+    }
+
+    // 2. Downsample visible playfield (y=24..255, incl. floor spreader strip) into 40x14 hostile grid
+    this.prevGrid.set(this.currGrid);
+    const g = this.currGrid;
+    g.fill(0);
+    for (let r = 0; r < 14; r++) {
+      const y0 = 24 + r * 16;
+      const y1 = (r === 13) ? 256 : (y0 + 16);
+      for (let c = 0; c < 40; c++) {
+        const x0 = c * 8;
+        let hits = 0;
+        for (let y = y0; y < y1; y += 2) {
+          const rowOff = y * 320 * 4;
+          for (let x = x0; x < x0 + 8; x += 2) {
+            const i = rowOff + x * 4;
+            const R = rgba[i], G = rgba[i + 1], B = rgba[i + 2];
+            if ((R | G | B) !== 0 && !(R === 255 && G === 255 && B === 255)) hits++;
+          }
+        }
+        g[r * 40 + c] = Math.min(1.0, hits / 8.0);
+      }
+    }
+
+    // 3. Assemble 576-dim pixel feature tensor (17x14 fovea + 17x14 motion + 16x6 periphery + 4)
+    const feat = this.lastFeat;
+    const sc = this.shipCol;
+    let k = 0;
+    for (let r = 0; r < 14; r++) {
+      const rb = r * 40;
+      for (let dx = -8; dx <= 8; dx++) {
+        const c = sc + dx;
+        if (c < 0 || c >= 40) {
+          feat[k] = 0;
+          feat[238 + k] = 0;
+        } else {
+          const cur = g[rb + c];
+          feat[k] = cur;
+          feat[238 + k] = cur - this.prevGrid[rb + c];
+        }
+        k++;
+      }
+    }
+    let p = 476;
+    for (let pr = 0; pr < 6; pr++) {
+      const r0 = Math.floor(pr * 14 / 6), r1 = Math.floor((pr + 1) * 14 / 6);
+      for (let pc = 0; pc < 16; pc++) {
+        const c0 = Math.floor(pc * 40 / 16), c1 = Math.floor((pc + 1) * 40 / 16);
+        let mx = 0;
+        for (let r = r0; r < r1; r++) {
+          for (let c = c0; c < c1; c++) {
+            const v = g[r * 40 + c];
+            if (v > mx) mx = v;
+          }
+        }
+        feat[p++] = mx;
+      }
+    }
+    feat[572] = sc / 39.0;
+    feat[573] = Math.min(1.0, sc / 8.0);
+    feat[574] = Math.min(1.0, (39 - sc) / 8.0);
+    feat[575] = prevFireFlag ? 1.0 : 0.0;
+    return feat;
+  }
+}
+
+class Int8MLP {
+  constructor(b64) {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const dv = new DataView(bytes.buffer);
+    this.dIn  = dv.getUint16(0, true);
+    this.dH1  = dv.getUint16(2, true);
+    this.dH2  = dv.getUint16(4, true);
+    this.dOut = dv.getUint16(6, true);
+    this.sW1 = dv.getFloat32(8,  true);
+    this.sb1 = dv.getFloat32(12, true);
+    this.sW2 = dv.getFloat32(16, true);
+    this.sb2 = dv.getFloat32(20, true);
+    this.sW3 = dv.getFloat32(24, true);
+    this.sb3 = dv.getFloat32(28, true);
+    let off = 32;
+    const take = (n) => { const a = new Int8Array(bytes.buffer, off, n); off += n; return a; };
+    this.W1 = take(this.dH1 * this.dIn);
+    this.b1 = take(this.dH1);
+    this.W2 = take(this.dH2 * this.dH1);
+    this.b2 = take(this.dH2);
+    this.W3 = take(this.dOut * this.dH2);
+    this.b3 = take(this.dOut);
+    this.h1 = new Float32Array(this.dH1);
+    this.h2 = new Float32Array(this.dH2);
+    this.logits = new Float32Array(this.dOut);
+    this.probs  = new Float32Array(this.dOut);
+    this.lastAction = 0;
+  }
+
+  predict(feat) {
+    const { dIn, dH1, dH2, dOut, W1, b1, W2, b2, W3, b3, sW1, sb1, sW2, sb2, sW3, sb3, h1, h2, logits, probs } = this;
+    for (let j = 0; j < dH1; j++) {
+      let s = 0;
+      const base = j * dIn;
+      for (let i = 0; i < dIn; i++) {
+        const x = feat[i];
+        if (x !== 0) s += W1[base + i] * x;
+      }
+      const v = s * sW1 + b1[j] * sb1;
+      h1[j] = v > 0 ? v : 0;
+    }
+    for (let j = 0; j < dH2; j++) {
+      let s = 0;
+      const base = j * dH1;
+      for (let i = 0; i < dH1; i++) s += W2[base + i] * h1[i];
+      const v = s * sW2 + b2[j] * sb2;
+      h2[j] = v > 0 ? v : 0;
+    }
+    let best = 0, mx = -1e9;
+    for (let j = 0; j < dOut; j++) {
+      let s = 0;
+      const base = j * dH2;
+      for (let i = 0; i < dH2; i++) s += W3[base + i] * h2[i];
+      const v = s * sW3 + b3[j] * sb3;
+      logits[j] = v;
+      if (v > mx) { mx = v; best = j; }
+    }
+    let z = 0;
+    for (let j = 0; j < dOut; j++) { probs[j] = Math.exp(logits[j] - mx); z += probs[j]; }
+    for (let j = 0; j < dOut; j++) probs[j] /= z;
+    this.lastAction = best;
+    return best;
+  }
+}
+
+const btnAi = document.getElementById("btnAi");
+const btnVision = document.getElementById("btnVision");
+const visionHud = document.getElementById("visionHud");
+const visionCanvas = document.getElementById("visionCanvas");
+const vctx = visionCanvas.getContext("2d");
+const visionActEl = document.getElementById("visionAct");
+const visionShipEl = document.getElementById("visionShip");
+
+const aiRetina = new PixelRetina();
+const aiModel = new Int8MLP(AI_MODEL_B64);
+let aiEnabled = false;
+let visionVisible = false;
+let aiPrevFire = false;
+
+function setAiEnabled(on) {
+  aiEnabled = on;
+  btnAi.textContent = `AI: ${aiEnabled ? "ON" : "OFF"}`;
+  btnAi.classList.toggle("ai-on", aiEnabled);
+  aiRetina.reset();
+  aiPrevFire = false;
+  if (!aiEnabled) {
+    game.keys.left = false;
+    game.keys.right = false;
+    game.keys.fire = false;
+  } else {
+    game.sound.ensureCtx();
+    if (game.mode === "TITLE" || game.mode === "HIGHSCORES" || game.mode === "INSTRUCTIONS_1") {
+      game.startNewGame();
+      game.display.renderMode2();
+    }
+  }
+}
+
+btnAi.addEventListener("click", () => setAiEnabled(!aiEnabled));
+btnVision.addEventListener("click", () => {
+  visionVisible = !visionVisible;
+  visionHud.classList.toggle("open", visionVisible);
+  btnVision.classList.toggle("active", visionVisible);
+});
+
+function renderVisionHud() {
+  if (!visionVisible) return;
+  const feat = aiRetina.lastFeat;
+  vctx.fillStyle = "#02040a";
+  vctx.fillRect(0, 0, 152, 112);
+
+  // Left half: 17x14 hostile fovea (4x4 px per cell -> 68x56 at x=4,y=4)
+  for (let r = 0; r < 14; r++) {
+    for (let c = 0; c < 17; c++) {
+      const v = feat[r * 17 + c];
+      if (v > 0.02) {
+        const intensity = Math.min(255, Math.round(v * 255));
+        vctx.fillStyle = `rgb(${intensity},${Math.round(intensity * 0.65)},40)`;
+        vctx.fillRect(4 + c * 4, 4 + r * 4, 3, 3);
+      }
+      // Right half: 17x14 motion delta (cyan=new/approaching, purple=leaving) at x=78,y=4
+      const d = feat[238 + r * 17 + c];
+      if (d > 0.04) {
+        const iv = Math.min(255, Math.round(d * 255));
+        vctx.fillStyle = `rgb(40,${iv},255)`;
+        vctx.fillRect(78 + c * 4, 4 + r * 4, 3, 3);
+      } else if (d < -0.04) {
+        const iv = Math.min(255, Math.round(-d * 220));
+        vctx.fillStyle = `rgb(${iv},30,${iv})`;
+        vctx.fillRect(78 + c * 4, 4 + r * 4, 3, 3);
+      }
+    }
+  }
+  // Highlight own ship column (center of fovea, c=8)
+  vctx.fillStyle = "#ffffff";
+  vctx.fillRect(4 + 8 * 4 - 1, 61, 5, 3);
+  vctx.fillRect(78 + 8 * 4 - 1, 61, 5, 3);
+
+  // Action probability bars (bottom y=69..109)
+  const probs = aiModel.probs;
+  for (let a = 0; a < 6; a++) {
+    const x = 6 + a * 24;
+    const h = Math.round(probs[a] * 30);
+    vctx.fillStyle = (a === aiModel.lastAction) ? "#2ecc71" : "#3a5a8c";
+    vctx.fillRect(x, 100 - h, 18, h);
+    vctx.fillStyle = (a === aiModel.lastAction) ? "#a8ffcb" : "#6f86a6";
+    vctx.font = "8px monospace";
+    vctx.fillText(["--","L","R","F","LF","RF"][a], x + 2, 109);
+  }
+  visionActEl.textContent = AI_ACT_NAMES[aiModel.lastAction];
+  visionShipEl.textContent = `X:${String(aiRetina.shipCol).padStart(2, "0")}/39`;
+}
+
+const STEP_MS = 1000 / 30;
+let lastTs = performance.now();
+let accum = 0;
+
+function loop(now) {
+  const dt = Math.min(100, now - lastTs);
+  lastTs = now;
+  accum += dt;
+
+  while (accum >= STEP_MS) {
+    if (game.mode === "PLAYING" && !game.paused) {
+      if (aiEnabled) {
+        // STRICTLY PIXEL-ONLY: read the exact onscreen RGBA pixels currently on <canvas>
+        const rgba = canvas.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, 320, 256).data;
+        const feat = aiRetina.observe(rgba, aiPrevFire);
+        const act = aiModel.predict(feat);
+        game.keys.left  = (act === 1 || act === 4);
+        game.keys.right = (act === 2 || act === 5);
+        game.keys.fire  = (act === 3 || act === 4 || act === 5);
+        aiPrevFire = game.keys.fire;
+      }
+      game.stepPlayingFrame();
+      statusText.textContent = `${aiEnabled ? "[AI] " : ""}LEVEL ${game.level + 1}/8  |  SCORE ${game.score}  |  LIVES ${game.lives + 1}`;
+    } else if (game.mode === "DYING") {
+      game.stepDyingFrame();
+      aiRetina.reset();
+      aiPrevFire = false;
+    }
+    accum -= STEP_MS;
+  }
+
+  game.renderCurrentScreen();
+  if (visionVisible && game.mode === "PLAYING") renderVisionHud();
+  requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
