@@ -176,6 +176,7 @@
     gap: 12px;
     padding: 4px 2px;
   }
+  .touchbar.swapped { flex-direction: row-reverse; }
   .touch-dpad {
     display: grid;
     grid-template-columns: repeat(2, 66px);
@@ -269,6 +270,7 @@
     <button class="btn active" id="btnMute" title="Toggle BBC Micro SN76489 Sound (Key: M)">Sound: ON</button>
     <button class="btn" id="btnMusic" title="Toggle Optional Castle Chiptune BGM (Key: B)">Music: OFF</button>
     <label class="chk" id="lblInfLives" title="Never lose a life when killed"><input type="checkbox" id="chkInfLives"> Infinite Lives</label>
+    <label class="chk" id="lblSwapTouch" title="Swap on-screen touch controls for left/right-handed play (puts Jump &amp; Pick/Drop on the left)"><input type="checkbox" id="chkSwapTouch"> Swap Controls</label>
     <span class="sep"></span>
     <button class="btn" id="btnPause" title="Pause / Resume (Key: Esc)">Pause</button>
     <button class="btn" id="btnMenu" title="Return to Title Menu">Menu</button>
@@ -3670,6 +3672,27 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
     chkInfLives.blur();
     canvas.focus();
   });
+
+  // Left/right-handed on-screen touch controls swap (persisted across all games)
+  const touchbarEl = document.getElementById("touchbar");
+  const lblSwapTouch = document.getElementById("lblSwapTouch");
+  const chkSwapTouch = document.getElementById("chkSwapTouch");
+  function applySwapTouch(swapped) {
+    if (touchbarEl) touchbarEl.classList.toggle("swapped", swapped);
+    if (chkSwapTouch) chkSwapTouch.checked = swapped;
+    if (lblSwapTouch) lblSwapTouch.classList.toggle("active", swapped);
+  }
+  try { applySwapTouch(localStorage.getItem("bbcgames_swap_touch_controls") === "1"); } catch (_) {}
+  if (chkSwapTouch) {
+    chkSwapTouch.addEventListener("change", () => {
+      const swapped = chkSwapTouch.checked;
+      applySwapTouch(swapped);
+      try { localStorage.setItem("bbcgames_swap_touch_controls", swapped ? "1" : "0"); } catch (_) {}
+      chkSwapTouch.blur();
+      canvas.focus();
+    });
+  }
+
   btnPause.addEventListener("click", () => { game.togglePause(); canvas.focus(); });
   btnMenu.addEventListener("click", () => { game.enterMenu(); canvas.focus(); });
 

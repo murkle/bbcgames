@@ -181,6 +181,7 @@
     justify-content: space-between;
     gap: 10px;
   }
+  .touch-bar.swapped { flex-direction: row-reverse; }
   .touch-group { display: flex; gap: 10px; }
   .touch-btn {
     min-width: 68px;
@@ -208,6 +209,24 @@
     background: #6e1c24;
     border-color: #ff6b78;
   }
+  label.chk {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: #141824;
+    color: #d6dfef;
+    border: 1px solid #2b344b;
+    border-radius: 5px;
+    padding: 4px 9px;
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s;
+    user-select: none;
+  }
+  label.chk:hover { background: #1e2538; border-color: #4a5b82; }
+  label.chk.active { background: #1e3152; border-color: #4f86e8; color: #fff; }
+  label.chk input { margin: 0; cursor: pointer; accent-color: #4f86e8; }
   @media (pointer: coarse), (max-width: 640px) {
     .touch-bar { display: flex; flex: 0 0 auto; }
     .topbar, .footer { flex: 0 0 auto; width: min(96vw, 820px); }
@@ -272,6 +291,7 @@
       <button class="btn" id="btnVision" title="Show what the ML model sees from screen pixels (V)">Vision</button>
       <button class="btn" id="btnHelp" title="Show original instructions (I)">Instructions</button>
       <button class="btn" id="btnRestart" title="Restart game">Restart</button>
+      <label class="chk" id="lblSwapTouch" title="Swap on-screen touch controls for left/right-handed play (puts Fire on the left)"><input type="checkbox" id="chkSwapTouch"> Swap Controls</label>
       <button class="btn" id="btnFullscreen" title="Fullscreen mode (F11)">Fullscreen (F11)</button>
       <a class="btn" href="../../" style="text-decoration:none;color:inherit;border:1px solid #2b3242;border-radius:6px;padding:4px 9px;background:#191f2a;">&larr; All Games</a>
     </div>
@@ -1516,6 +1536,26 @@ function bindTouch(id, field) {
 bindTouch("tLeft", "left");
 bindTouch("tRight", "right");
 bindTouch("tFire", "fire");
+
+// Left/right-handed on-screen touch controls swap (persisted across all games)
+const touchBarEl = document.getElementById("touchBar");
+const lblSwapTouch = document.getElementById("lblSwapTouch");
+const chkSwapTouch = document.getElementById("chkSwapTouch");
+function applySwapTouch(swapped) {
+  if (touchBarEl) touchBarEl.classList.toggle("swapped", swapped);
+  if (chkSwapTouch) chkSwapTouch.checked = swapped;
+  if (lblSwapTouch) lblSwapTouch.classList.toggle("active", swapped);
+}
+try { applySwapTouch(localStorage.getItem("bbcgames_swap_touch_controls") === "1"); } catch (_) {}
+if (chkSwapTouch) {
+  chkSwapTouch.addEventListener("change", () => {
+    const swapped = chkSwapTouch.checked;
+    applySwapTouch(swapped);
+    try { localStorage.setItem("bbcgames_swap_touch_controls", swapped ? "1" : "0"); } catch (_) {}
+    chkSwapTouch.blur();
+    canvas.focus();
+  });
+}
 
 
 // ============================================================================

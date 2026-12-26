@@ -146,6 +146,8 @@
     gap: 8px;
     justify-content: space-between;
   }
+  .touchbar.swapped { flex-direction: row-reverse; }
+  .touchbar.swapped .touch-actions { flex-direction: row-reverse; }
   .touch-group { display: flex; gap: 8px; }
   .touch-btn {
     min-width: 62px;
@@ -154,14 +156,32 @@
     font-weight: 600;
     touch-action: none;
   }
-  @media (pointer: coarse) {
+  label.chk {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: #1e2430;
+    color: #e4e7ec;
+    border: 1px solid #333d4f;
+    border-radius: 5px;
+    padding: 5px 9px;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s;
+    user-select: none;
+  }
+  label.chk:hover { background: #293242; border-color: #4a5870; }
+  label.chk.active { background: #1d3a28; border-color: #2f7d4d; color: #b8f5cd; }
+  label.chk input { margin: 0; cursor: pointer; accent-color: #2f7d4d; }
+  @media (pointer: coarse), (max-width: 640px) {
     .touchbar { display: flex; }
     .footer .keys { display: none; }
     .wrap { padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); gap: 6px; }
     .topbar { padding: 5px 8px; }
     .brand span { display: none; }
     .bezel { border-width: 4px; border-radius: 6px; }
-    .controls button, .controls a { font-size: 11px; padding: 4px 7px; }
+    .controls button, .controls a, .controls label.chk { font-size: 11px; padding: 4px 7px; }
   }
 </style>
 </head>
@@ -176,6 +196,7 @@
       <button id="btnSound" class="active" title="Toggle BBC Micro SN76489 sound (S/Q)">Sound: On</button>
       <button id="btnPause" title="Pause / Resume (P)">Pause</button>
       <button id="btnRestart" title="Restart (Escape)">Restart</button>
+      <label class="chk" id="lblSwapTouch" title="Swap on-screen touch controls for left/right-handed play (puts Fire &amp; Thrust on the left)"><input type="checkbox" id="chkSwapTouch"> Swap Controls</label>
       <button id="btnFullscreen" title="Fullscreen mode (F11 / Double-tap)">Fullscreen (F11)</button>
       <a href="../../" style="color:#8b95a7;text-decoration:none;font-size:12px;padding:4px 9px;border:1px solid #2b3242;border-radius:6px;background:#191f2a;">&larr; All Games</a>
     </div>
@@ -192,7 +213,7 @@
       <button class="touch-btn" data-key="left">&larr;</button>
       <button class="touch-btn" data-key="right">&rarr;</button>
     </div>
-    <div class="touch-group">
+    <div class="touch-group touch-actions">
       <button class="touch-btn" data-key="thrust">THRUST</button>
       <button class="touch-btn" data-key="fire">FIRE</button>
     </div>
@@ -1567,7 +1588,7 @@ window.addEventListener("keyup", (ev) => {
 // Left-click mouse to shoot while playing, or start game from title/hiscore
 window.addEventListener("mousedown", (ev) => {
   if (ev.button !== 0) return;
-  if (ev.target && ev.target.closest && ev.target.closest("button")) return;
+  if (ev.target && ev.target.closest && ev.target.closest("button, label, input, a")) return;
   sound.init();
   canvas.focus();
   if (game.mode === "playing") {
@@ -1591,6 +1612,26 @@ window.addEventListener("blur", () => {
   game.touchKeys.thrust = false;
   game.touchKeys.fire = false;
 });
+
+// Left/right-handed on-screen touch controls swap (persisted across all games)
+const touchbarEl = document.getElementById("touchbar");
+const lblSwapTouch = document.getElementById("lblSwapTouch");
+const chkSwapTouch = document.getElementById("chkSwapTouch");
+function applySwapTouch(swapped) {
+  if (touchbarEl) touchbarEl.classList.toggle("swapped", swapped);
+  if (chkSwapTouch) chkSwapTouch.checked = swapped;
+  if (lblSwapTouch) lblSwapTouch.classList.toggle("active", swapped);
+}
+try { applySwapTouch(localStorage.getItem("bbcgames_swap_touch_controls") === "1"); } catch (_) {}
+if (chkSwapTouch) {
+  chkSwapTouch.addEventListener("change", () => {
+    const swapped = chkSwapTouch.checked;
+    applySwapTouch(swapped);
+    try { localStorage.setItem("bbcgames_swap_touch_controls", swapped ? "1" : "0"); } catch (_) {}
+    chkSwapTouch.blur();
+    canvas.focus();
+  });
+}
 
 // Touch controls
 for (const btn of document.querySelectorAll(".touch-btn")) {
