@@ -275,7 +275,7 @@
     <button class="btn active" id="btnGfx" title="Switch between KNLORE_S Mick Farrow GFX Mod and Original 1984 sprites (Key: G)">GFX: KNLORE_S</button>
     <button class="btn active" id="btnMute" title="Toggle BBC Micro SN76489 Sound (Key: M)">Sound: ON</button>
     <button class="btn" id="btnMusic" title="Toggle Optional Castle Chiptune BGM (Key: B)">Music: OFF</button>
-    <label class="chk active" id="lblBbcMode" title="Use authentic BBC Micro 6502 physics &amp; AI (tighter riding blocks, diagonal bouncing spheres, 4 spike-drop rooms, faster fires, pure-diagonal ghosts, random cauldron charms, sun/moon transform flash). Uncheck for original ZX Spectrum Z80 behaviour."><input type="checkbox" id="chkBbcMode" checked> BBC Micro behaviour</label>
+    <label class="chk active" id="lblBbcMode" title="Use BBC Micro 6502 rules &amp; AI (diagonal bouncing spheres, 4 spike-drop rooms, faster fires, pure-diagonal ghosts, random cauldron charms, sun/moon transform flash, 5 start rooms). Uncheck for ZX Spectrum Z80 rules. All engine bugs fixed in both modes."><input type="checkbox" id="chkBbcMode" checked> BBC Micro behaviour</label>
     <label class="chk" id="lblInfLives" title="Never lose a life when killed"><input type="checkbox" id="chkInfLives"> Infinite Lives</label>
     <label class="chk" id="lblSwapTouch" title="Swap on-screen touch controls for left/right-handed play (puts Jump &amp; Pick/Drop on the left)"><input type="checkbox" id="chkSwapTouch"> Swap Controls</label>
     <span class="sep"></span>
@@ -2124,13 +2124,11 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
               }
               this.exchangeHarm(obj, other);
               // Riding carried velocity (if mover is pushable/movable, i.e., flags7 bit 2)
-              // - BBC Micro (&2D26): copy support's ACTUAL moved step (&03C8, 0 when blocked!)
-              // - ZX Spectrum (CC75): copy support's stored velocity (other.dx/other.dy)
+              // Bug fix (both modes): always copy support's ACTUAL moved step (movedDX/movedDY,
+              // 0 when blocked) so riding blocks never overshoot off spheres on wall hits/bounces!
               if (obj.flags7 & 4) {
-                const carryX = bbc ? other.movedDX : other.dx;
-                const carryY = bbc ? other.movedDY : other.dy;
-                if (dx === 0) dx = carryX;
-                if (dy === 0) dy = carryY;
+                if (dx === 0) dx = other.movedDX;
+                if (dy === 0) dy = other.movedDY;
               }
               dz = this.shorten(dz);
               if (dz === 0) break;
@@ -2386,6 +2384,7 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
             if (p.room === 0x88 && p.z >= 0x98) {
               if (this.bbcBehaviour) {
                 // BBC Micro (&1A05..&1A1F & &158E): instant cauldron capture + colour-cycle!
+                // Bug fix: reject a WRONG charm safely under Sabreman's feet instead of destroying it!
                 const wanted = this.objectsRequired[this.objectsPutInCauldron];
                 if ((dst.type & 7) === wanted) {
                   this.objectsPutInCauldron++;
@@ -2395,10 +2394,14 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
                   if (this.objectsPutInCauldron >= 14) {
                     this.prepareFinalAnimation();
                   }
+                  if (dst.specIdx >= 0) this.specialObjs[dst.specIdx].type = 0;
+                  clearObj(dst);
+                  this.audio.sndPitchFromXYZ(p);
+                } else {
+                  this.audio.sndThud();
+                  p.z += 12;
+                  this.objs[1].z += 12;
                 }
-                if (dst.specIdx >= 0) this.specialObjs[dst.specIdx].type = 0;
-                clearObj(dst);
-                this.audio.sndPitchFromXYZ(p);
               } else {
                 dst.type |= 8; // 0x60..0x66 -> 0x68..0x6E (Spectrum flying to cauldron)
                 this.objDroppingIntoCauldron = true;
@@ -2706,7 +2709,7 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
     initCauldronBubbles() {
       if (this.objs[0].room !== 0x88) return;
       if (this.objs[3].type !== 0) return;
-      if (this.allObjsInCauldron) return;
+      if (this.allObjsInCauldron || this.objDroppingIntoCauldron) return;
       const b = this.objs[3];
       clearObj(b);
       b.type = 160;
@@ -2856,8 +2859,8 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
         o.dx = 0; o.dy = 0;
         this.audio.sndMoveableBlock(this.frameCount);
         this.decDZAndUpdateXYZ(o);
-        if (this.bbcBehaviour && (o.flags12 & 4) === 0) {
-          // BBC &2CBA: while falling (not supported), clear horizontal carry velocity
+        if ((o.flags12 & 4) === 0) {
+          // Bug fix (both modes): while falling (not supported), clear horizontal carry velocity
           o.dx = 0; o.dy = 0; o.movedDX = 0; o.movedDY = 0;
         }
         return false;
@@ -3253,6 +3256,9 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
       // Charm flying into cauldron (104..110)
       if (t >= 104 && t <= 110) {
         o.adjX = -12; o.adjY = -4;
+        // Bug fix: ignore collisions throughout flight so the charm can never jam on Sabreman
+        // or stacked blocks and permanently freeze player controls!
+        o.flags7 |= 2;
         o.dx = (o.x === 128) ? 0 : (o.x < 128 ? 1 : -1);
         o.dy = (o.y === 128) ? 0 : (o.y < 128 ? 1 : -1);
         if (o.x === 128 && o.y === 128) {
@@ -3260,6 +3266,7 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
             // Entered cauldron!
             o.z = 128;
             const wanted = this.objectsRequired[this.objectsPutInCauldron];
+            this.objDroppingIntoCauldron = false;
             if ((o.type & 7) === wanted) {
               this.objectsPutInCauldron++;
               this.colorCycleLeft = 16;
@@ -3268,14 +3275,23 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
               if (this.objectsPutInCauldron >= 14) {
                 this.prepareFinalAnimation();
               }
+              if (o.specIdx >= 0) this.specialObjs[o.specIdx].type = 0;
+              o.type = 1;
+              this.audio.sndPitchFromXYZ(o);
+            } else {
+              // Bug fix: wrong charm is rejected back under Sabreman's feet instead of destroyed!
+              const p = this.objs[0];
+              o.type = 0x60 | (o.type & 7);
+              o.flags7 = (o.flags7 & 0xC0) | 0x14;
+              o.x = p.x; o.y = p.y; o.z = p.z;
+              o.dx = o.dy = o.dz = 0;
+              o.movedDX = o.movedDY = 0;
+              p.z += 12;
+              this.objs[1].z += 12;
+              this.audio.sndThud();
             }
-            this.objDroppingIntoCauldron = false;
-            if (o.specIdx >= 0) this.specialObjs[o.specIdx].type = 0;
-            o.type = 1;
-            this.audio.sndPitchFromXYZ(o);
             return false;
           }
-          o.flags7 |= 2; // ignore collisions while falling into cauldron
         } else {
           o.dz = (o.z >= 152) ? 1 : 2;
         }
@@ -3287,7 +3303,9 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
       // Cauldron rising bubbles (160..163)
       if (t >= 160 && t <= 163) {
         o.adjX = -12; o.adjY = -4;
-        if (this.objs[2].type !== 0) {
+        // Bug fix (both modes): only suppress bubbles while a charm is actively flying into the
+        // cauldron — NOT when a charm is simply dropped on the floor (fixes Spectrum werewolf exploit!)
+        if (this.objDroppingIntoCauldron) {
           o.type = 1;
           this.audio.sndPitchFromXYZ(o);
           return false;
@@ -3316,7 +3334,8 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
       // Wanted charm icon hovering steadily above cauldron (168..175)
       if (t >= 168 && t <= 175) {
         o.adjX = -12; o.adjY = -4;
-        if (this.objs[2].type !== 0) {
+        // Bug fix (both modes): only hide wanted charm while a charm is actively flying into cauldron
+        if (this.objDroppingIntoCauldron) {
           o.type = 1;
           this.audio.sndPitchFromXYZ(o);
           return false;
@@ -3570,10 +3589,6 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
               scanStart = 0;
               switched = true;
               break;
-            } else if (rel === 2) {
-              // Coincide: destroy collectable charm if either is 96..102
-              if (candObj.type >= 96 && candObj.type <= 102) candObj.type = 187;
-              else if (iyObj.type >= 96 && iyObj.type <= 102) iyObj.type = 187;
             }
           }
           if (!switched) {
