@@ -29,7 +29,8 @@ bbcgames/
 ├── games/
 │   ├── knight-lore/
 │   │   ├── index.html            # Knight Lore (J2Wasm audio + touch + USB gamepad + F11 + PWA)
-│   │   └── manifest.webmanifest  # Standalone Knight Lore PWA manifest
+│   │   ├── manifest.webmanifest  # Standalone Knight Lore PWA manifest
+│   │   └── KnightLore_BBC.asm    # Full decrypted BBC Micro 6502 disassembly (BBC 6502 Web Assembler v2.0+)
 │   ├── tetrapod/
 │   │   ├── index.html            # Acornsoft Tetrapod (9 fixes + MODE 7/1 + J2Wasm + gamepad + PWA)
 │   │   ├── manifest.webmanifest  # Standalone Tetrapod PWA manifest
