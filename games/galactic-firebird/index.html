@@ -299,6 +299,7 @@
       <button class="btn" id="btnHelp" title="Show original instructions (I)">Instructions</button>
       <button class="btn" id="btnRestart" title="Restart game">Restart</button>
       <label class="chk" id="lblSwapTouch" title="Swap on-screen touch controls for left/right-handed play (puts Fire on the left)"><input type="checkbox" id="chkSwapTouch"> Swap Controls</label>
+      <button class="btn" id="btnUsbPad" style="display:none" title="Connect USB/HID controller (DualShock 4, Scratch Controller, Logitech Attack 3, Xbox)">USB Controller</button>
       <button class="btn" id="btnFullscreen" title="Fullscreen mode (F11)">Fullscreen (F11)</button>
       <button class="btn" id="btnInstall" style="display:none" title="Install Galactic Firebird as an offline app">Install App</button>
       <a class="btn" href="../../" style="text-decoration:none;color:inherit;border:1px solid #2b3242;border-radius:6px;padding:4px 9px;background:#191f2a;">&larr; All Games</a>
@@ -1825,7 +1826,7 @@ function renderVisionHud() {
   visionShipEl.textContent = `X:${String(aiRetina.shipCol).padStart(2, "0")}/39`;
 }
 
-// USB / Bluetooth Gamepad support (works alongside keyboard & touch)
+// USB / Bluetooth Gamepad & WebHID support (DualShock 4, Scratch Controller, Attack 3, Xbox)
 const padBadge = document.getElementById("padBadge");
 const gamepad = new BBCGamepad.GamepadPoller({
   onConnectionChange(connected, name) {
@@ -1834,6 +1835,7 @@ const gamepad = new BBCGamepad.GamepadPoller({
     padBadge.title = connected ? name : "";
   },
 });
+gamepad.attachConnectButton(document.getElementById("btnUsbPad"), canvas);
 
 const STEP_MS = 1000 / 30;
 let lastTs = performance.now();

@@ -281,6 +281,7 @@
     <span class="sep"></span>
     <button class="btn" id="btnPause" title="Pause / Resume (Key: Esc)">Pause</button>
     <button class="btn" id="btnMenu" title="Return to Title Menu">Menu</button>
+    <button class="btn" id="btnUsbPad" style="display:none" title="Connect USB/HID controller (DualShock 4, Scratch Controller, Logitech Attack 3, Xbox)">USB Controller</button>
     <button class="btn" id="btnFullscreen" title="Fullscreen mode (F11 / Double-tap)">Fullscreen (F11)</button>
     <button class="btn" id="btnInstall" style="display:none" title="Install Knight Lore as an offline app">Install App</button>
     <a class="btn" href="../../" style="text-decoration:none;color:inherit;">&larr; All Games</a>
@@ -4147,7 +4148,7 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
     btn.addEventListener("pointercancel", release);
   }
 
-  // USB / Bluetooth Gamepad support (works alongside keyboard & touch)
+  // USB / Bluetooth Gamepad & WebHID support (DualShock 4, Scratch Controller, Attack 3, Xbox)
   const statPad = document.getElementById("statPad");
   const gamepad = new BBCGamepad.GamepadPoller({
     onConnectionChange(connected, name) {
@@ -4156,6 +4157,7 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
       statPad.title = connected ? name : "";
     },
   });
+  gamepad.attachConnectButton(document.getElementById("btnUsbPad"), canvas);
 
   // Constant fixed-timestep 16 Hz simulation loop (62.5 ms/tick)
   const TICK_MS = 62.5;

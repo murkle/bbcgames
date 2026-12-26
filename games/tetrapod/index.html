@@ -203,6 +203,7 @@
       <button id="btnPause" title="Pause / Resume (P)">Pause</button>
       <button id="btnRestart" title="Restart (Escape)">Restart</button>
       <label class="chk" id="lblSwapTouch" title="Swap on-screen touch controls for left/right-handed play (puts Fire &amp; Thrust on the left)"><input type="checkbox" id="chkSwapTouch"> Swap Controls</label>
+      <button id="btnUsbPad" style="display:none" title="Connect USB/HID controller (DualShock 4, Scratch Controller, Logitech Attack 3, Xbox)">USB Controller</button>
       <button id="btnFullscreen" title="Fullscreen mode (F11 / Double-tap)">Fullscreen (F11)</button>
       <button id="btnInstall" style="display:none" title="Install Tetrapod as an offline app">Install App</button>
       <a href="../../" style="color:#8b95a7;text-decoration:none;font-size:12px;padding:4px 9px;border:1px solid #2b3242;border-radius:6px;background:#191f2a;">&larr; All Games</a>
@@ -1666,7 +1667,7 @@ for (const btn of document.querySelectorAll(".touch-btn")) {
   btn.addEventListener("pointerleave", up);
 }
 
-// USB / Bluetooth Gamepad support (works alongside keyboard, mouse & touch)
+// USB / Bluetooth Gamepad & WebHID support (DualShock 4, Scratch Controller, Attack 3, Xbox)
 const padBadge = document.getElementById("padBadge");
 const gamepad = new BBCGamepad.GamepadPoller({
   onConnectionChange(connected, name) {
@@ -1675,6 +1676,7 @@ const gamepad = new BBCGamepad.GamepadPoller({
     padBadge.title = connected ? name : "";
   },
 });
+gamepad.attachConnectButton(document.getElementById("btnUsbPad"), canvas);
 
 // Main fixed-timestep loop locked to exact BBC Micro 22.528ms tick
 let lastTime = performance.now();

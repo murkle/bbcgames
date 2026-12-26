@@ -15,7 +15,7 @@ Playable BBC Micro game conversions in JavaScript and a reusable, cycle-accurate
 | **BBC Sound & Speech Demo (Google J2Wasm)** | <https://murkle.github.io/bbcgames/demos/bbc-sound/wasm.html> |
 | **BBC Sound & Speech Demo (Pure JS)** | <https://murkle.github.io/bbcgames/demos/bbc-sound/> |
 
-All three games are independently installable **Progressive Web Apps (PWAs)** (each with its own unique manifest `id`, non-overlapping `scope`, and custom icon) backed by a shared offline-first Service Worker so they launch and play **100% offline** on desktop, iOS, and Android. They also support clean **F11 fullscreen** (and touch double-tap fullscreen), swappable left/right-handed mobile touch controls, and plug-and-play **USB / Bluetooth gamepads & retro USB joysticks**.
+All three games are independently installable **Progressive Web Apps (PWAs)** (each with its own unique manifest `id`, non-overlapping `scope`, and custom icon) backed by a shared offline-first Service Worker so they launch and play **100% offline** on desktop, iOS, and Android. They also support clean **F11 fullscreen** (and touch double-tap fullscreen), swappable left/right-handed mobile touch controls, and both plug-and-play **Gamepad API** and direct **WebHID** USB/Bluetooth controllers (**Sony DualShock 4**, **TTS Scratch Controller**, **Logitech Attack 3**, and **Microsoft Xbox 360/One**).
 
 ## Repository Layout
 ```text
@@ -49,7 +49,7 @@ bbcgames/
 │       └── wasm.html             # Sound & Speech Demo (Google J2Wasm WasmGC)
 ├── lib/
 │   ├── bbc-input/
-│   │   └── bbc_gamepad.js        # Standalone USB/Bluetooth Gamepad & retro joystick helper
+│   │   └── bbc_gamepad.js        # Standalone Gamepad API & WebHID helper (DualShock 4, Scratch, Attack 3, Xbox)
 │   ├── bbc-mode7/
 │   │   └── bbc_mode7.js          # Standalone SAA5050 MODE 7 Teletext renderer (from jsbeeb)
 │   ├── bbc-pwa/
