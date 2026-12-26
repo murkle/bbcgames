@@ -28,9 +28,10 @@ bbcgames/
 ├── icons/                        # Crisp retro PNG app icons (180, 192, 512, maskable 512)
 ├── games/
 │   ├── knight-lore/
-│   │   ├── index.html            # Knight Lore (J2Wasm audio + touch + USB gamepad + F11 + PWA)
+│   │   ├── index.html            # Knight Lore (BBC/Spectrum modes + J2Wasm audio + touch + gamepad + PWA)
 │   │   ├── manifest.webmanifest  # Standalone Knight Lore PWA manifest
-│   │   └── KnightLore_BBC.asm    # Full decrypted BBC Micro 6502 disassembly (BBC 6502 Web Assembler v2.0+)
+│   │   ├── KnightLore_BBC.asm    # Full decrypted BBC Micro 6502 disassembly (BBC 6502 Web Assembler v2.0+)
+│   │   └── README.md             # BBC Micro vs ZX Spectrum differences & full bug-fix list
 │   ├── tetrapod/
 │   │   ├── index.html            # Acornsoft Tetrapod (9 fixes + MODE 7/1 + J2Wasm + gamepad + PWA)
 │   │   ├── manifest.webmanifest  # Standalone Tetrapod PWA manifest
