@@ -3,7 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0b0d12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="BBC Games">
 <title>BBC Micro Games &amp; SN76489 Sound Library</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/bbc-games-180.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230c0e13'/%3E%3Crect x='2' y='4' width='2.5' height='8' rx='1' fill='%23ff5566'/%3E%3Crect x='5.5' y='4' width='2.5' height='8' rx='1' fill='%23ffb833'/%3E%3Crect x='9' y='4' width='2.5' height='8' rx='1' fill='%2344e58a'/%3E%3Crect x='12.5' y='4' width='2.5' height='8' rx='1' fill='%2338e4ff'/%3E%3C/svg%3E">
 <style>
   :root {
@@ -182,7 +188,11 @@
       <h1><span class="bbc-stripe"></span>BBC Micro Games &amp; SN76489 Sound Library</h1>
       <p>Playable BBC Micro &amp; 8-bit classic conversions in JavaScript, powered by a standalone TI SN76489 sound &amp; speech engine available in both pure JavaScript and Java compiled to WebAssembly GC via Google J2Wasm.</p>
     </div>
-    <a class="gh-link" href="https://github.com/murkle/bbcgames" target="_blank" rel="noopener">View on GitHub &rarr;</a>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+      <span class="badge green" data-pwa-status style="display:none;padding:5px 10px;font-size:11px;"></span>
+      <button class="btn primary" id="btnInstall" style="display:none;cursor:pointer;" title="Install BBC Micro Games as an offline app">Install App</button>
+      <a class="gh-link" href="https://github.com/murkle/bbcgames" target="_blank" rel="noopener">View on GitHub &rarr;</a>
+    </div>
   </header>
 
   <section>
@@ -312,8 +322,9 @@
   </section>
 
   <footer>
-    Licensed under <a href="https://github.com/murkle/bbcgames/blob/main/LICENSE" target="_blank" rel="noopener">GPL-3.0</a> &middot; SN76489 DSP &amp; analog filter models adapted from <a href="https://github.com/mattgodbolt/jsbeeb" target="_blank" rel="noopener">jsbeeb</a>
+    Licensed under <a href="https://github.com/murkle/bbcgames/blob/main/LICENSE" target="_blank" rel="noopener">GPL-3.0</a> &middot; SN76489 DSP &amp; analog filter models adapted from <a href="https://github.com/mattgodbolt/jsbeeb" target="_blank" rel="noopener">jsbeeb</a> &middot; Offline PWA ready
   </footer>
 </div>
+<script src="lib/bbc-pwa/bbc_pwa.js"></script>
 </body>
 </html>

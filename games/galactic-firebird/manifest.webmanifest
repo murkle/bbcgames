@@ -1,0 +1,33 @@
+{
+  "id": "./",
+  "name": "Galactic Firebird V2 (1983)",
+  "short_name": "Firebird",
+  "description": "Mike Chalk / Kansas City Systems' 1983 BBC Micro MODE 2 arcade shooter with authentic SN76489 sound, touch & gamepad controls, and ML AI pilot — playable offline.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#07080c",
+  "theme_color": "#07080c",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    {
+      "src": "../../icons/galactic-firebird-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../../icons/galactic-firebird-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../../icons/galactic-firebird-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

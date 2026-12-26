@@ -3,7 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#08090c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Knight Lore">
 <title>Knight Lore — ZX Spectrum (1984)</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="../../icons/knight-lore-180.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Cpath d='M3 3h10v2H3zm2 3h6v7H5z' fill='%23ff0'/%3E%3C/svg%3E">
 <style>
   :root {
@@ -275,12 +281,14 @@
     <button class="btn" id="btnPause" title="Pause / Resume (Key: Esc)">Pause</button>
     <button class="btn" id="btnMenu" title="Return to Title Menu">Menu</button>
     <button class="btn" id="btnFullscreen" title="Fullscreen mode (F11 / Double-tap)">Fullscreen (F11)</button>
+    <button class="btn" id="btnInstall" style="display:none" title="Install Knight Lore as an offline app">Install App</button>
     <a class="btn" href="../../" style="text-decoration:none;color:inherit;">&larr; All Games</a>
   </div>
 
   <div class="status-line">
     <div id="ctrlHint"><b>Arrows</b> Turn/Walk &middot; <b>Q/A</b> NW/SE &middot; <b>P/L</b> NE/SW &middot; <b>Space</b> Jump &middot; <b>E/Enter</b> Pick/Drop &middot; <b>Esc</b> Pause &middot; <b>Gamepad</b></div>
     <div>
+      <span class="pill" data-pwa-status style="display:none;color:#44e58a;border-color:#1f5c3e;"></span>
       <span class="pill" id="statPad" style="display:none;color:#7eeeff;border-color:#297a96;">Gamepad</span>
       <span class="pill" id="statRoom">MENU</span>
       <span class="pill" id="statInfo">Fixed 16Hz · BBC SN76489</span>
@@ -460,6 +468,7 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
 <script src="../../lib/bbc-sound/wasm/bbc_sound_wasm.js"></script>
 <script src="../../lib/bbc-video/bbc_video.js"></script>
 <script src="../../lib/bbc-input/bbc_gamepad.js"></script>
+<script src="../../lib/bbc-pwa/bbc_pwa.js"></script>
 <script>
 /* ============================================================================
  * KNIGHT LORE — Authentic ZX Spectrum Filmation Engine Conversion (JS)

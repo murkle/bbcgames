@@ -3,7 +3,13 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#0b0d10" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Tetrapod" />
 <title>Acornsoft Tetrapod (BBC Micro, 1984) — JavaScript Port</title>
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" href="../../icons/tetrapod-180.png" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230c0e13'/%3E%3Crect x='2' y='4' width='2.5' height='8' rx='1' fill='%23ff5566'/%3E%3Crect x='5.5' y='4' width='2.5' height='8' rx='1' fill='%23ffb833'/%3E%3Crect x='9' y='4' width='2.5' height='8' rx='1' fill='%2344e58a'/%3E%3Crect x='12.5' y='4' width='2.5' height='8' rx='1' fill='%2338e4ff'/%3E%3C/svg%3E">
 <style>
   *, *::before, *::after { box-sizing: border-box; }
@@ -198,6 +204,7 @@
       <button id="btnRestart" title="Restart (Escape)">Restart</button>
       <label class="chk" id="lblSwapTouch" title="Swap on-screen touch controls for left/right-handed play (puts Fire &amp; Thrust on the left)"><input type="checkbox" id="chkSwapTouch"> Swap Controls</label>
       <button id="btnFullscreen" title="Fullscreen mode (F11 / Double-tap)">Fullscreen (F11)</button>
+      <button id="btnInstall" style="display:none" title="Install Tetrapod as an offline app">Install App</button>
       <a href="../../" style="color:#8b95a7;text-decoration:none;font-size:12px;padding:4px 9px;border:1px solid #2b3242;border-radius:6px;background:#191f2a;">&larr; All Games</a>
     </div>
   </div>
@@ -231,6 +238,7 @@
       <kbd>Esc</kbd> Restart
     </div>
     <div>
+      <span data-pwa-status style="display:none;margin-right:8px;padding:1px 7px;border-radius:99px;border:1px solid #1f5c3e;background:#0e2418;color:#44e58a;font-size:11px;"></span>
       <span id="padBadge" style="display:none;margin-right:8px;padding:1px 7px;border-radius:99px;border:1px solid #297a96;background:#102430;color:#7eeeff;font-size:11px;">Gamepad</span>
       <span id="statusText">Wave 1 &middot; 44.4 Hz authentic tick</span>
     </div>
@@ -241,6 +249,7 @@
 <script src="../../lib/bbc-video/bbc_video.js"></script>
 <script src="../../lib/bbc-mode7/bbc_mode7.js"></script>
 <script src="../../lib/bbc-input/bbc_gamepad.js"></script>
+<script src="../../lib/bbc-pwa/bbc_pwa.js"></script>
 <script>
 (() => {
 "use strict";

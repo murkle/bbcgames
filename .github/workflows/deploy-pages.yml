@@ -56,7 +56,8 @@ jobs:
       - name: Assemble static site
         run: |
           mkdir -p _site/lib/bbc-sound
-          cp index.html _site/
+          cp index.html sw.js manifest.webmanifest _site/
+          cp -r icons _site/icons
           cp -r games _site/games
           cp -r demos _site/demos
           cp -r lib/bbc-sound/js _site/lib/bbc-sound/js
@@ -64,6 +65,7 @@ jobs:
           cp -r lib/bbc-mode7 _site/lib/bbc-mode7
           cp -r lib/bbc-video _site/lib/bbc-video
           cp -r lib/bbc-input _site/lib/bbc-input
+          cp -r lib/bbc-pwa _site/lib/bbc-pwa
           touch _site/.nojekyll
 
       - name: Setup Pages

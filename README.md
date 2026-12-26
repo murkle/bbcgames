@@ -15,7 +15,7 @@ Playable BBC Micro game conversions in JavaScript and a reusable, cycle-accurate
 | **BBC Sound & Speech Demo (Google J2Wasm)** | <https://murkle.github.io/bbcgames/demos/bbc-sound/wasm.html> |
 | **BBC Sound & Speech Demo (Pure JS)** | <https://murkle.github.io/bbcgames/demos/bbc-sound/> |
 
-All three games support clean **F11 fullscreen** (and touch double-tap fullscreen), mobile touch controls, and plug-and-play **USB / Bluetooth gamepads & retro USB joysticks**.
+All three games (and the launcher hub) are installable **Progressive Web Apps (PWAs)** that pre-cache all game code, WasmGC audio, libraries, and icons so they launch and play **100% offline** on desktop, iOS, and Android. They also support clean **F11 fullscreen** (and touch double-tap fullscreen), swappable left/right-handed mobile touch controls, and plug-and-play **USB / Bluetooth gamepads & retro USB joysticks**.
 
 ## Repository Layout
 ```text
@@ -23,15 +23,21 @@ bbcgames/
 ├── .github/workflows/
 │   ├── deploy-pages.yml          # Auto-deploys static site to GitHub Pages on push to main
 │   └── build-wasm.yml            # Builds & verifies bbcsound.wasm from Java via Google J2Wasm
-├── index.html                    # Root launcher page
+├── index.html                    # Root launcher page (installable PWA hub)
+├── manifest.webmanifest          # Hub Web App Manifest (with per-game shortcuts)
+├── sw.js                         # Offline-first Service Worker pre-caching all games & libs
+├── icons/                        # Crisp retro PNG app icons (180, 192, 512, maskable 512)
 ├── games/
 │   ├── knight-lore/
-│   │   └── index.html            # Knight Lore (J2Wasm audio + touch + USB gamepad + F11)
+│   │   ├── index.html            # Knight Lore (J2Wasm audio + touch + USB gamepad + F11 + PWA)
+│   │   └── manifest.webmanifest  # Standalone Knight Lore PWA manifest
 │   ├── tetrapod/
-│   │   ├── index.html            # Acornsoft Tetrapod (9 fixes + MODE 7/1 + J2Wasm + gamepad + F11)
+│   │   ├── index.html            # Acornsoft Tetrapod (9 fixes + MODE 7/1 + J2Wasm + gamepad + PWA)
+│   │   ├── manifest.webmanifest  # Standalone Tetrapod PWA manifest
 │   │   └── README.md             # Bug-fix notes & link to 6502 disassembly
 │   └── galactic-firebird/
-│       ├── index.html            # Galactic Firebird V2 (MODE 7/2 + Pixel ML + J2Wasm + gamepad + F11)
+│       ├── index.html            # Galactic Firebird V2 (MODE 7/2 + Pixel ML + J2Wasm + gamepad + PWA)
+│       ├── manifest.webmanifest  # Standalone Galactic Firebird PWA manifest
 │       ├── GalacticFirebirdV2.asm # Reconstructed 6502 source (BBC 6502 Web Assembler v2.0+)
 │       └── README.md             # Source & port notes
 ├── demos/
@@ -45,6 +51,8 @@ bbcgames/
 │   │   └── bbc_gamepad.js        # Standalone USB/Bluetooth Gamepad & retro joystick helper
 │   ├── bbc-mode7/
 │   │   └── bbc_mode7.js          # Standalone SAA5050 MODE 7 Teletext renderer (from jsbeeb)
+│   ├── bbc-pwa/
+│   │   └── bbc_pwa.js            # Shared PWA Service Worker registration & Install App helper
 │   ├── bbc-video/
 │   │   └── bbc_video.js          # Standalone MODE 0/1/2/4/5 VRAM, ULA palette/flash & F11 fullscreen
 │   └── bbc-sound/
