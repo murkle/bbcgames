@@ -275,6 +275,7 @@
     <button class="btn active" id="btnGfx" title="Switch between KNLORE_S Mick Farrow GFX Mod and Original 1984 sprites (Key: G)">GFX: KNLORE_S</button>
     <button class="btn active" id="btnMute" title="Toggle BBC Micro SN76489 Sound (Key: M)">Sound: ON</button>
     <button class="btn" id="btnMusic" title="Toggle Optional Castle Chiptune BGM (Key: B)">Music: OFF</button>
+    <label class="chk active" id="lblBbcMode" title="Use authentic BBC Micro 6502 physics &amp; AI (tighter riding blocks, diagonal bouncing spheres, 4 spike-drop rooms, faster fires, pure-diagonal ghosts, random cauldron charms, sun/moon transform flash). Uncheck for original ZX Spectrum Z80 behaviour."><input type="checkbox" id="chkBbcMode" checked> BBC Micro behaviour</label>
     <label class="chk" id="lblInfLives" title="Never lose a life when killed"><input type="checkbox" id="chkInfLives"> Infinite Lives</label>
     <label class="chk" id="lblSwapTouch" title="Swap on-screen touch controls for left/right-handed play (puts Jump &amp; Pick/Drop on the left)"><input type="checkbox" id="chkSwapTouch"> Swap Controls</label>
     <span class="sep"></span>
@@ -1433,6 +1434,8 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
       flags7: 0,
       room: 0,
       dx: 0, dy: 0, dz: 0,
+      movedDX: 0, movedDY: 0, // BBC &03C8: actual moved step on last tick (0 when blocked)
+      bbcBase: -1, bbcDir: 0, bbcPeakZ: 0, // BBC shuttling/sphere state
       flags12: 0,
       flags13: 0,
       nudgeX: 0, nudgeY: 0,
@@ -1449,6 +1452,8 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
     dst.flags7 = src.flags7;
     dst.room = src.room;
     dst.dx = src.dx; dst.dy = src.dy; dst.dz = src.dz;
+    dst.movedDX = src.movedDX; dst.movedDY = src.movedDY;
+    dst.bbcBase = src.bbcBase; dst.bbcDir = src.bbcDir; dst.bbcPeakZ = src.bbcPeakZ;
     dst.flags12 = src.flags12;
     dst.flags13 = src.flags13;
     dst.nudgeX = src.nudgeX; dst.nudgeY = src.nudgeY;
@@ -1464,6 +1469,8 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
     o.flags7 = 0;
     o.room = 0;
     o.dx = o.dy = o.dz = 0;
+    o.movedDX = o.movedDY = 0;
+    o.bbcBase = -1; o.bbcDir = 0; o.bbcPeakZ = 0;
     o.flags12 = 0;
     o.flags13 = 0;
     o.nudgeX = o.nudgeY = 0;
@@ -1531,9 +1538,10 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
       this.audio = new BBCKnightLoreAudio();
       this.ui = uiHooks || {};
 
-      // Settings (clash-free Multi-Colour sprites & KNLORE_S shaded GFX by default!)
+      // Settings (clash-free Multi-Colour sprites, KNLORE_S GFX & BBC Micro behaviour by default!)
       this.gfxMode = "mod";       // "mod" (KNLORE_S Mick Farrow) or "orig" (1984)
       this.colorStyleIdx = 0;     // 0=Multi-Colour, 1=ZX Bright, 2=CPC Vibrant, 3=Torchlit Stone
+      this.bbcBehaviour = true;   // Authentic BBC Micro 6502 physics & AI (unchecked = ZX Spectrum Z80)
       this.infiniteLives = false; // Optional Infinite Lives checkbox
 
       // App state: "menu" | "playing" | "paused" | "colorCycle" | "complete" | "gameover"
@@ -1575,6 +1583,7 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
       this.currRoomColor = 6;
       this.portcullisMoving = 0;
       this.portcullisMoveCnt = 0;
+      this.bbcPortcullisCooldown = 0; // BBC &92: 6-frame cooldown after room entry or gate rise
       this.transformFlagGraphic = 0;
       this.not1stScreen = false;
       this.pickupDropLatch = false;
@@ -1588,11 +1597,14 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
       this.objDroppingIntoCauldron = false;
       this.risingBlocksZ = 0;
       this.fireSeed = 0;
+      this._pushDepth = 0;
 
-      // Sun/Moon state
+      // Sun/Moon state (Spectrum: 392 ticks/half-day; BBC: 332 first / 319 thereafter + 32-tick flash)
       this.sunMoonType = 88; // 88 = sun (day), 89 = moon (night)
       this.sunMoonX = 176;
       this.sunMoonY = 5;
+      this.bbcDayTimer = 332;
+      this.bbcDayTotal = 332;
 
       // Colour cycle animation (when correct charm enters cauldron)
       this.colorCycleLeft = 0;
@@ -1716,15 +1728,31 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
 
       for (let i = 0; i < 40; i++) clearObj(this.objs[i]);
 
-      // Reset & independently rotate wanted charms list (Bug #6 fix!)
-      const baseReq = KL_DATA.objectsRequired;
-      const rot = this.rand8() % 14;
-      for (let i = 0; i < 14; i++) {
-        this.objectsRequired[i] = baseReq[(i + rot) % 14];
+      // Wanted charms list:
+      // - BBC Micro (&15F1 PickNextWantedCharm): random charm 0..6 for each of the 14 stages
+      //   (capped to 4 copies per type so the 32-item castle can never soft-lock).
+      // - ZX Spectrum: fixed 14-item list rotated by a random offset (2 of each type).
+      if (this.bbcBehaviour) {
+        const counts = new Uint8Array(7);
+        for (let i = 0; i < 14; i++) {
+          let c;
+          do { c = this.rand8() & 7; } while (c >= 7 || counts[c] >= 4);
+          counts[c]++;
+          this.objectsRequired[i] = c;
+        }
+      } else {
+        const baseReq = KL_DATA.objectsRequired;
+        const rot = this.rand8() % 14;
+        for (let i = 0; i < 14; i++) {
+          this.objectsRequired[i] = baseReq[(i + rot) % 14];
+        }
       }
 
-      // Independent random start location from the 4 castle entrances
-      const startRoom = KL_DATA.startLocations[this.rand8() & 3];
+      // Starting room: BBC Micro has 5 rooms (&07B4: adds 0x47 / BBC &B7); Spectrum has 4
+      const bbcStartRooms = [0x2F, 0x44, 0x47, 0x8F, 0xB3];
+      const startRoom = this.bbcBehaviour
+        ? bbcStartRooms[this.rand8() % 5]
+        : KL_DATA.startLocations[this.rand8() & 3];
 
       // Cleanly initialize saved player records (Bug #5 fix: no stale fields!)
       clearObj(this.savedPlayer[0]);
@@ -1744,6 +1772,9 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
       this.sunMoonType = 88;
       this.sunMoonX = 176;
       this.sunMoonY = KL_DATA.sunMoonYoff[0];
+      this.bbcDayTimer = 332; // BBC &75=1, &60=&4C (first half-day = 332 ticks)
+      this.bbcDayTotal = 332;
+      this.bbcPortcullisCooldown = 6;
 
       // Deal the 32 special objects (4 of each kind 96..103) from random offset
       let kind = this.rand8();
@@ -1956,9 +1987,19 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
       this.adjustPlyrXYZForRoomSize();
       this.portcullisMoving = 0;
       this.portcullisMoveCnt = 0;
+      this.bbcPortcullisCooldown = 6; // BBC &14C5: 6-frame grace period before gate drop
       this.ballBounceHeight = 0;
       this.isSpikeBallDropping = false;
-      this.disableSpikeBallDrop = roomId & 1;
+      // Spike-ball drop trigger:
+      // - BBC Micro (&2687): drop immediately ONLY in rooms 0x12, 0x34, 0x6C, 0x8A (&E2,&C4,&9C,&7A);
+      //   in all other spike-ball rooms they stay suspended until a charm or extra life is picked up.
+      // - ZX Spectrum: drop immediately in all even-numbered rooms (roomId & 1 === 0).
+      if (this.bbcBehaviour) {
+        const bbcAlwaysDrop = (roomId === 0x12 || roomId === 0x34 || roomId === 0x6C || roomId === 0x8A);
+        this.disableSpikeBallDrop = bbcAlwaysDrop ? 0 : 1;
+      } else {
+        this.disableSpikeBallDrop = roomId & 1;
+      }
       this.visitedRooms.add(roomId);
       this.syncUI();
     }
@@ -2055,6 +2096,9 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
       let dx = obj.dx;
       let dy = obj.dy;
       let dz = obj.dz;
+      const bbc = this.bbcBehaviour;
+      let bbcCollapsedOne = false; // BBC &4B: at most 1 collapsing block (&55/143) per landing
+      const bbcPushedSlots = bbc ? [] : null; // BBC &27FA: immediate same-frame chain push
 
       // --- 1. Z axis: Floor clip & object intersection (Z80 CB45: skip if dz === 0) ---
       if (dz !== 0) {
@@ -2070,12 +2114,23 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
             if (!this.intersectX(obj, other, 0) || !this.intersectY(obj, other, 0)) continue;
             while (this.intersectZ(obj, other, dz)) {
               obj.flags12 |= 4;
-              other.flags13 |= 8; // landed on!
+              if (bbc && other.type === 143) {
+                if (!bbcCollapsedOne) {
+                  other.flags13 |= 8;
+                  bbcCollapsedOne = true;
+                }
+              } else {
+                other.flags13 |= 8; // landed on!
+              }
               this.exchangeHarm(obj, other);
               // Riding carried velocity (if mover is pushable/movable, i.e., flags7 bit 2)
+              // - BBC Micro (&2D26): copy support's ACTUAL moved step (&03C8, 0 when blocked!)
+              // - ZX Spectrum (CC75): copy support's stored velocity (other.dx/other.dy)
               if (obj.flags7 & 4) {
-                if (dx === 0) dx = other.dx;
-                if (dy === 0) dy = other.dy;
+                const carryX = bbc ? other.movedDX : other.dx;
+                const carryY = bbc ? other.movedDY : other.dy;
+                if (dx === 0) dx = carryX;
+                if (dy === 0) dy = carryY;
               }
               dz = this.shorten(dz);
               if (dz === 0) break;
@@ -2104,7 +2159,10 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
             while (this.intersectX(obj, other, dx)) {
               obj.flags12 |= 1;
               this.exchangeHarm(obj, other);
-              if (other.flags7 & 4) other.dx = intendedDX;
+              if (other.flags7 & 4) {
+                other.dx = intendedDX;
+                if (bbc && other.type !== 62 && !bbcPushedSlots.includes(i)) bbcPushedSlots.push(i);
+              }
               dx = this.shorten(dx);
               if (dx === 0) break;
             }
@@ -2131,7 +2189,10 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
             while (this.intersectY(obj, other, dy)) {
               obj.flags12 |= 2;
               this.exchangeHarm(obj, other);
-              if (other.flags7 & 4) other.dy = intendedDY;
+              if (other.flags7 & 4) {
+                other.dy = intendedDY;
+                if (bbc && other.type !== 62 && !bbcPushedSlots.includes(i)) bbcPushedSlots.push(i);
+              }
               dy = this.shorten(dy);
               if (dy === 0) break;
             }
@@ -2143,7 +2204,21 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
       obj.dx = dx;
       obj.dy = dy;
       obj.dz = dz;
+      obj.movedDX = dx;
+      obj.movedDY = dy;
       obj.flags7 &= ~2;
+
+      // BBC Micro (&27FA..&282F): immediately chain-update pushed blocks in the same frame!
+      if (bbc && bbcPushedSlots.length > 0 && this._pushDepth < 4) {
+        this._pushDepth++;
+        for (const pi of bbcPushedSlots) {
+          const po = this.objs[pi];
+          if (po.type === 84 || po.type === 85 || (po.type >= 96 && po.type <= 103)) {
+            this.updateObject(pi);
+          }
+        }
+        this._pushDepth--;
+      }
     }
 
     decDZAndUpdateXYZ(obj) {
@@ -2309,8 +2384,25 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
 
             // Check cauldron drop condition: room 0x88 and player z >= 0x98!
             if (p.room === 0x88 && p.z >= 0x98) {
-              dst.type |= 8; // 0x60..0x66 -> 0x68..0x6E (flying to cauldron)
-              this.objDroppingIntoCauldron = true;
+              if (this.bbcBehaviour) {
+                // BBC Micro (&1A05..&1A1F & &158E): instant cauldron capture + colour-cycle!
+                const wanted = this.objectsRequired[this.objectsPutInCauldron];
+                if ((dst.type & 7) === wanted) {
+                  this.objectsPutInCauldron++;
+                  this.colorCycleLeft = 32; // BBC 60-step 25Hz cycle (~2s at 16Hz)
+                  this.colorCycleCharmType = dst.type;
+                  this.state = "colorCycle";
+                  if (this.objectsPutInCauldron >= 14) {
+                    this.prepareFinalAnimation();
+                  }
+                }
+                if (dst.specIdx >= 0) this.specialObjs[dst.specIdx].type = 0;
+                clearObj(dst);
+                this.audio.sndPitchFromXYZ(p);
+              } else {
+                dst.type |= 8; // 0x60..0x66 -> 0x68..0x6E (Spectrum flying to cauldron)
+                this.objDroppingIntoCauldron = true;
+              }
             } else {
               // Lift player 12 units onto the dropped charm!
               p.z += 12;
@@ -2456,7 +2548,7 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
       p.x = markerX;
       p.y = markerY;
       p.room = newRoom;
-      p.flags12 = 0x30; // 3-frame room-entry walk (clears jump/blocked bits)
+      p.flags12 = this.bbcBehaviour ? 0x40 : 0x30; // BBC: 4-frame (&79=4) vs Spectrum: 3-frame room-entry walk
       p.dx = p.dy = p.dz = 0;
 
       // Save respawn records (with real types in savedType, current type = 120 materialising)
@@ -2705,14 +2797,27 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
       if (t === 8) {
         o.adjX = -12; o.adjY = -6;
         if (this.portcullisMoving !== 0) return false;
-        if (o.z <= this.roomSizeZ + 31) {
-          if ((this.rand8() & 31) === 0) {
-            o.type = 9; o.dz = 1; this.portcullisMoving++;
+        if (this.bbcBehaviour) {
+          // BBC Micro (&26A8..&26B9 & &2C2C): rises to +24 (&18), waits 6-frame cooldown (&92) & entry walk (&79)
+          if (o.z < this.roomSizeZ + 24) {
+            if ((this.rand8() & 31) === 0) {
+              o.type = 9; o.dz = 1; this.portcullisMoving++;
+            }
+          } else {
+            if (this.bbcPortcullisCooldown === 0 && (this.objs[0].flags12 & 0xF0) === 0 && (this.rand8() & 31) === 0) {
+              o.type = 9; o.dz = -1; this.portcullisMoving++;
+            }
           }
         } else {
-          if (this.portcullisMoveCnt < 4 || (this.rand8() & 31) === 0) {
-            this.portcullisMoveCnt++;
-            o.type = 9; o.dz = -1; this.portcullisMoving++;
+          if (o.z <= this.roomSizeZ + 31) {
+            if ((this.rand8() & 31) === 0) {
+              o.type = 9; o.dz = 1; this.portcullisMoving++;
+            }
+          } else {
+            if (this.portcullisMoveCnt < 4 || (this.rand8() & 31) === 0) {
+              this.portcullisMoveCnt++;
+              o.type = 9; o.dz = -1; this.portcullisMoving++;
+            }
           }
         }
         return false;
@@ -2727,7 +2832,9 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
           o.dz = 2;
           this.audio.sndPitchFromXYZ(o);
           this.decDZAndUpdateXYZ(o);
-          if (o.z > this.roomSizeZ + 31) {
+          const topZ = this.bbcBehaviour ? (this.roomSizeZ + 24) : (this.roomSizeZ + 32);
+          if (o.z >= topZ) {
+            if (this.bbcBehaviour) this.bbcPortcullisCooldown = 6; // BBC &2C33: 6-frame pause at top
             this.portcullisMoving = 0;
             o.type = 8;
           }
@@ -2743,12 +2850,16 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
         return false;
       }
 
-      // Riding / bobbing block (62) — rides bouncing balls underneath!
+      // Riding / bobbing block (62) — rides bouncing balls & shuttling blocks underneath!
       if (t === 62) {
         o.adjX = -16; o.adjY = -8;
         o.dx = 0; o.dy = 0;
         this.audio.sndMoveableBlock(this.frameCount);
         this.decDZAndUpdateXYZ(o);
+        if (this.bbcBehaviour && (o.flags12 & 4) === 0) {
+          // BBC &2CBA: while falling (not supported), clear horizontal carry velocity
+          o.dx = 0; o.dy = 0; o.movedDX = 0; o.movedDY = 0;
+        }
         return false;
       }
 
@@ -2766,7 +2877,22 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
       // Pushable sliding chest (85) — keeps velocity and slides!
       if (t === 85) {
         o.adjX = -16; o.adjY = -8;
+        const preDX = o.dx, preDY = o.dy;
         this.decDZAndUpdateXYZ(o);
+        if (this.bbcBehaviour && (o.flags12 & 3) !== 0 && (preDX !== 0 || preDY !== 0)) {
+          // BBC &2818..&2825: a sliding chest (&0F) pushing another sliding chest keeps sliding!
+          let hitChest = false;
+          for (let j = 4; j < 40; j++) {
+            if (j === idx || this.objs[j].type !== 85) continue;
+            if (this.intersectZ(o, this.objs[j], 0) &&
+                this.intersectX(o, this.objs[j], preDX) &&
+                this.intersectY(o, this.objs[j], preDY)) {
+              hitChest = true;
+              break;
+            }
+          }
+          if (hitChest) { o.dx = preDX; o.dy = preDY; }
+        }
         if (this.isObjMoving(o)) {
           this.audio.sndPitchFromXYZ(o);
         }
@@ -2798,18 +2924,37 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
       if (t === 54 || t === 55) {
         o.adjX = -16; o.adjY = -8;
         if (t === 54) this.audio.sndPitchFromX(o); else this.audio.sndPitchFromY(o);
-        const phase = (idx & 1) ? 16 : 0;
-        const v = (this.frameCount + phase) & 31;
-        const target = (v & 16) ? (15 - (v & 15)) : (v & 15);
-        const cur = ((t === 54 ? o.x : o.y) + 8) & 15;
-        if (cur !== target) {
-          const step = cur < target ? 1 : -1;
-          if (t === 54) { o.dx = step; o.dy = 0; } else { o.dx = 0; o.dy = step; }
+        if (this.bbcBehaviour) {
+          // BBC Micro (&1FDD..&200A & &28F7..&2956): self-contained 16-unit bounce (pauses if blocked!)
+          const coord = (t === 54) ? o.x : o.y;
+          if (o.bbcBase < 0) {
+            o.bbcBase = (coord - 8) & 0xF0;
+            // Anchor range cleanly around spawn position (width 16)
+            if (coord < o.bbcBase) o.bbcBase = coord;
+            else if (coord > o.bbcBase + 16) o.bbcBase = coord - 16;
+            o.bbcDir = (idx & 1) ? 1 : -1;
+          }
+          if (coord <= o.bbcBase) o.bbcDir = 1;
+          else if (coord >= o.bbcBase + 16) o.bbcDir = -1;
+          if (t === 54) { o.dx = o.bbcDir; o.dy = 0; } else { o.dx = 0; o.dy = o.bbcDir; }
           o.dz = 1;
           this.decDZAndUpdateXYZ(o);
         } else {
-          o.dx = 0;
-          o.dy = 0;
+          const phase = (idx & 1) ? 16 : 0;
+          const v = (this.frameCount + phase) & 31;
+          const target = (v & 16) ? (15 - (v & 15)) : (v & 15);
+          const cur = ((t === 54 ? o.x : o.y) + 8) & 15;
+          if (cur !== target) {
+            const step = cur < target ? 1 : -1;
+            if (t === 54) { o.dx = step; o.dy = 0; } else { o.dx = 0; o.dy = step; }
+            o.dz = 1;
+            this.decDZAndUpdateXYZ(o);
+          } else {
+            o.dx = 0;
+            o.dy = 0;
+            o.movedDX = 0;
+            o.movedDY = 0;
+          }
         }
         return false;
       }
@@ -2835,11 +2980,12 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
         return false;
       }
 
-      // Moving fire EW (86, 87)
+      // Moving fire EW (86, 87) — BBC (&1F80): speed 3 vs Spectrum: speed 2
       if (t === 86 || t === 87) {
         o.adjX = -8; o.adjY = -4;
+        const spd = this.bbcBehaviour ? 3 : 2;
         o.dz = 1;
-        o.dx = (o.flags13 & 1) ? 2 : -2;
+        o.dx = (o.flags13 & 1) ? spd : -spd;
         o.dy = 0;
         this.audio.sndPitchFromX(o);
         this.decDZAndUpdateXYZ(o);
@@ -2849,12 +2995,13 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
         return false;
       }
 
-      // Moving fire NS (180, 181)
+      // Moving fire NS (180, 181) — BBC (&1F80): speed 3 vs Spectrum: speed 2
       if (t === 180 || t === 181) {
         o.adjX = -8; o.adjY = -4;
+        const spd = this.bbcBehaviour ? 3 : 2;
         o.dz = 1;
         o.dx = 0;
-        o.dy = (o.flags13 & 2) ? 2 : -2;
+        o.dy = (o.flags13 & 2) ? spd : -spd;
         this.audio.sndPitchFromY(o);
         this.decDZAndUpdateXYZ(o);
         if (o.flags12 & 2) { o.flags13 ^= 2; this.audio.sndThud(); }
@@ -2874,16 +3021,24 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
         return false;
       }
 
-      // Up-down bouncing ball (178, 179)
+      // Up-down bouncing ball (178, 179) — BBC (&1F1F): +48 peak (lowest ball clamp) vs Spectrum: +32
       if (t === 178 || t === 179) {
         o.adjX = -8; o.adjY = -4;
-        if (this.ballBounceHeight === 0) this.ballBounceHeight = o.z + 32;
+        if (this.bbcBehaviour) {
+          const target = o.z + 48;
+          if (this.ballBounceHeight === 0 || target < this.ballBounceHeight) {
+            if ((o.flags13 & 4) === 0 && o.dz === 0) this.ballBounceHeight = target;
+          }
+          if (this.ballBounceHeight === 0) this.ballBounceHeight = target;
+        } else {
+          if (this.ballBounceHeight === 0) this.ballBounceHeight = o.z + 32;
+        }
         o.type ^= 1;
         this.audio.sndPitchFromZ(o);
         if (o.flags13 & 4) {
           o.dz = 3;
           this.decDZAndUpdateXYZ(o);
-          if (o.z > this.ballBounceHeight) o.flags13 &= ~4;
+          if (o.z >= this.ballBounceHeight) o.flags13 &= ~4;
         } else {
           this.decDZAndUpdateXYZ(o);
           if (o.flags12 & 4) {
@@ -2898,26 +3053,61 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
       // Chasing/fleeing bouncing ball (182, 183)
       if (t === 182 || t === 183) {
         o.adjX = -8; o.adjY = -4;
-        const oldDX = o.dx, oldDY = o.dy, oldDZ = o.dz;
-        this.decDZAndUpdateXYZ(o);
-        o.dx = oldDX; o.dy = oldDY;
-
         const p = this.objs[0];
         const isWolf = p.type >= 48 && p.type < 80;
-        const jumpZ = (p.room & 1) ? (4 + (this.rand8() & 3)) : 4;
 
-        if (o.flags12 & 4) {
-          o.dz = jumpZ;
-          if (oldDZ < 0) this.audio.sndThud();
-          if (this.rand8() & 1) {
-            // Move along Y: away from man, towards wolf!
-            const pGreater = p.y >= o.y;
-            o.dy = (isWolf ? (pGreater ? 2 : -2) : (pGreater ? -2 : 2));
-            o.dx = 0;
-          } else {
-            const pGreater = p.x >= o.x;
-            o.dx = (isWolf ? (pGreater ? 2 : -2) : (pGreater ? -2 : 2));
-            o.dy = 0;
+        if (this.bbcBehaviour) {
+          // BBC Micro (ChaseOrFleeAI &23F1..&2445 + MoveObjectZ):
+          // - Moves DIAGONALLY along BOTH X and Y simultaneously (±2, ±2) toward wolf / away from man!
+          // - Rises at +2/tick until random peak curZ + 12..36, then falls under gravity.
+          // - Records actual movedDX/movedDY (0 when blocked) so riding block 62 tracks it tightly!
+          const rising = (o.flags13 & 4) !== 0;
+          if (rising) {
+            o.dz = 3; // net +2 after decDZAndUpdateXYZ
+          }
+          const preDX = o.dx, preDY = o.dy;
+          this.decDZAndUpdateXYZ(o);
+          // Keep intended horizontal direction for next bounce unless landing picks a new one,
+          // while movedDX/movedDY stays the ACTUAL step moved this tick (for riding block 62!)
+          o.dx = (o.flags12 & 1) ? 0 : preDX;
+          o.dy = (o.flags12 & 2) ? 0 : preDY;
+
+          if (rising) {
+            if ((o.flags12 & 4) !== 0 || o.z >= o.bbcPeakZ) {
+              o.flags13 &= ~4;
+              o.dz = 0;
+            }
+          } else if (o.flags12 & 4) {
+            // Landed on floor/block -> bounce upward & recompute diagonal Chase/Flee direction!
+            o.flags13 |= 4;
+            o.bbcPeakZ = o.z + 12 + (this.rand8() & 0x18); // +12, +20, +28, or +36
+            this.audio.sndThud();
+            let ndx = (o.x === p.x) ? 0 : (p.x > o.x ? 2 : -2);
+            let ndy = (o.y === p.y) ? 0 : (p.y > o.y ? 2 : -2);
+            if (!isWolf) { ndx = -ndx; ndy = -ndy; } // human -> flee; werewolf -> chase!
+            o.dx = ndx;
+            o.dy = ndy;
+          }
+        } else {
+          // ZX Spectrum Z80 (B5FF): single-axis random X or Y, restores intended (dx, dy) even when blocked
+          const oldDX = o.dx, oldDY = o.dy, oldDZ = o.dz;
+          this.decDZAndUpdateXYZ(o);
+          o.dx = oldDX; o.dy = oldDY;
+
+          const jumpZ = (p.room & 1) ? (4 + (this.rand8() & 3)) : 4;
+
+          if (o.flags12 & 4) {
+            o.dz = jumpZ;
+            if (oldDZ < 0) this.audio.sndThud();
+            if (this.rand8() & 1) {
+              const pGreater = p.y >= o.y;
+              o.dy = (isWolf ? (pGreater ? 2 : -2) : (pGreater ? -2 : 2));
+              o.dx = 0;
+            } else {
+              const pGreater = p.x >= o.x;
+              o.dx = (isWolf ? (pGreater ? 2 : -2) : (pGreater ? -2 : 2));
+              o.dy = 0;
+            }
           }
         }
         o.type ^= 1;
@@ -2930,16 +3120,31 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
         o.adjX = -12; o.adjY = -6;
         this.decDZAndUpdateXYZ(o);
         if ((o.dx | o.dy) === 0 || (o.flags12 & 3) !== 0) {
-          const dt = KL_DATA.deltaTbl;
-          o.dx = s8(dt[4 + (this.rand8() & 3)]);
-          o.dy = s8(dt[4 + ((this.frameCount + this.rand8()) & 3)]);
-          const adx = Math.abs(o.dx), ady = Math.abs(o.dy);
-          if (adx > ady) {
-            o.flags7 |= 0x40;
-            if (o.dx < 0) o.type |= 2; else o.type &= ~2;
+          if (this.bbcBehaviour) {
+            // BBC Micro (&248E & &07AC): 4 pure diagonals (±4, ±4) at constant speed 4!
+            const diags = [[4, 4], [4, -4], [-4, 4], [-4, -4]];
+            const d = diags[this.rand8() & 3];
+            o.dx = d[0];
+            o.dy = d[1];
+            if (o.dx < 0) {
+              o.flags7 |= 0x40;
+              o.type |= 2;
+            } else {
+              o.flags7 &= ~0x40;
+              if (o.dy > 0) o.type |= 2; else o.type &= ~2;
+            }
           } else {
-            o.flags7 &= ~0x40;
-            if (o.dy > 0) o.type |= 2; else o.type &= ~2;
+            const dt = KL_DATA.deltaTbl;
+            o.dx = s8(dt[4 + (this.rand8() & 3)]);
+            o.dy = s8(dt[4 + ((this.frameCount + this.rand8()) & 3)]);
+            const adx = Math.abs(o.dx), ady = Math.abs(o.dy);
+            if (adx > ady) {
+              o.flags7 |= 0x40;
+              if (o.dx < 0) o.type |= 2; else o.type &= ~2;
+            } else {
+              o.flags7 &= ~0x40;
+              if (o.dy > 0) o.type |= 2; else o.type &= ~2;
+            }
           }
           this.audio.sndPitchFromXYZ(o);
         }
@@ -3133,7 +3338,8 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
       // Repel spell & hostile cauldron bubbles (164..167)
       if (t >= 164 && t <= 167) {
         o.adjX = -12; o.adjY = -4;
-        const slow = (o.room !== 0x88) && ((this.objs[0].flags7 & 1) !== 0);
+        // BBC Micro (&2440): repel spell always chases at full speed 4; Spectrum slows to 1 in arches
+        const slow = !this.bbcBehaviour && (o.room !== 0x88) && ((this.objs[0].flags7 & 1) !== 0);
         const spd = slow ? 1 : 4;
         this.moveTowardsPlyr(o, spd, spd);
         this.decDZAndUpdateXYZ(o);
@@ -3250,6 +3456,31 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
     // -----------------------------------------------------------------------
     updateSunMoon() {
       if (this.allObjsInCauldron) return;
+      if (this.bbcBehaviour) {
+        // BBC Micro (&182F..&1878): first half-day = 332 ticks (&014C), thereafter 319 ticks (&013F),
+        // with sun/moon icon flashing during the final 32 ticks before transformation!
+        if (this.bbcDayTimer > 0) this.bbcDayTimer--;
+        if (this.bbcDayTimer <= 0) {
+          this.sunMoonType ^= 1; // 88 sun <-> 89 moon
+          this.bbcDayTotal = 319;
+          this.bbcDayTimer = 319;
+          this.sunMoonX = 176;
+          this.transformFlagGraphic = 1;
+          if ((this.sunMoonType & 1) === 0) {
+            this.days++;
+            if (this.days >= 40) {
+              this.enterGameOver();
+              return;
+            }
+          }
+        } else {
+          const progress = (this.bbcDayTotal - this.bbcDayTimer) / this.bbcDayTotal;
+          this.sunMoonX = 176 + Math.min(48, Math.floor(progress * 49));
+        }
+        const idx = ((this.sunMoonX + 16) >> 2) & 15;
+        this.sunMoonY = KL_DATA.sunMoonYoff[Math.min(idx, 12)];
+        return;
+      }
       if ((this.frameCount & 7) !== 0) return;
       this.sunMoonX++;
       if (this.sunMoonX >= 225) {
@@ -3405,13 +3636,16 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
 
       // 3. Sun / Moon window (bottom right: x = 184..231, y = 0..30) — zero colour clash!
       sc.clearRect(184, 0, 48, 31);
-      const isNight = (this.sunMoonType & 1) !== 0;
+      // BBC Micro (&14DB & &186A..&1876): alternate Sun/Moon icon during final 32 ticks before transform!
+      const bbcFlashWarn = this.bbcBehaviour && this.bbcDayTimer > 0 && this.bbcDayTimer < 32 && ((this.frameCount & 1) !== 0);
+      const dispSunMoonType = bbcFlashWarn ? (this.sunMoonType ^ 1) : this.sunMoonType;
+      const isNight = (dispSunMoonType & 1) !== 0;
       const smCol = (styleId === "zx")
         ? flat(isNight ? ZX_PALETTE[15] : ZX_PALETTE[14])
         : (isNight
           ? shade3([168, 186, 212], [224, 236, 255], [255, 255, 255])
           : shade3([232, 148, 28],  [255, 216, 56],  [255, 252, 176]));
-      sc.drawSprite(spr, this.sunMoonType, this.sunMoonX, this.sunMoonY, false, false, smCol);
+      sc.drawSprite(spr, dispSunMoonType, this.sunMoonX, this.sunMoonY, false, false, smCol);
       // Mask left/right overflow columns (cols 22 and 29, rows 21..23 -> y=0..23)
       sc.clearRect(176, 0, 8, 24);
       sc.clearRect(232, 0, 8, 24);
@@ -3494,6 +3728,7 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
 
       // === STATE: PLAYING ===
       this.not1stScreen = true;
+      if (this.bbcPortcullisCooldown > 0) this.bbcPortcullisCooldown--;
 
       // Update all 40 object records; if room exit occurs, run one fresh pass on new room
       // so every new room object computes its adjX/adjY before rendering!
@@ -3629,6 +3864,29 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
       this.syncUI();
     }
 
+    setBbcBehaviour(enabled) {
+      const next = !!enabled;
+      if (this.bbcBehaviour === next) { this.syncUI(); return; }
+      this.bbcBehaviour = next;
+      // Smoothly sync day/night timer & room spike-drop rule if toggled mid-game
+      if (this.state === "playing" || this.state === "paused") {
+        if (next) {
+          const frac = Math.max(0, Math.min(1, (this.sunMoonX - 176) / 49));
+          this.bbcDayTotal = (this.days === 0 && (this.sunMoonType & 1) === 0) ? 332 : 319;
+          this.bbcDayTimer = Math.max(1, Math.round(this.bbcDayTotal * (1 - frac)));
+        }
+        const roomId = this.objs[0].room;
+        if (this.disableSpikeBallDrop !== 0 || (roomId !== 0x12 && roomId !== 0x34 && roomId !== 0x6C && roomId !== 0x8A)) {
+          if (next) {
+            this.disableSpikeBallDrop = (roomId === 0x12 || roomId === 0x34 || roomId === 0x6C || roomId === 0x8A) ? 0 : 1;
+          } else {
+            this.disableSpikeBallDrop = roomId & 1;
+          }
+        }
+      }
+      this.syncUI();
+    }
+
     setInfiniteLives(enabled) {
       this.infiniteLives = !!enabled;
       this.syncUI();
@@ -3647,6 +3905,7 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
           colorStyleLabel: this.colorStyle.label,
           muted: this.audio.muted,
           musicEnabled: this.audio.musicEnabled,
+          bbcBehaviour: this.bbcBehaviour,
           infiniteLives: this.infiniteLives,
           room: this.objs[0].room,
           days: this.days,
@@ -3675,6 +3934,8 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
   const btnGfx = document.getElementById("btnGfx");
   const btnMute = document.getElementById("btnMute");
   const btnMusic = document.getElementById("btnMusic");
+  const lblBbcMode = document.getElementById("lblBbcMode");
+  const chkBbcMode = document.getElementById("chkBbcMode");
   const lblInfLives = document.getElementById("lblInfLives");
   const chkInfLives = document.getElementById("chkInfLives");
   const btnPause = document.getElementById("btnPause");
@@ -3695,6 +3956,9 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
       btnMusic.textContent = s.musicEnabled ? "Music: ON" : "Music: OFF";
       btnMusic.classList.toggle("active", s.musicEnabled && !s.muted);
 
+      chkBbcMode.checked = !!s.bbcBehaviour;
+      lblBbcMode.classList.toggle("active", !!s.bbcBehaviour);
+
       chkInfLives.checked = !!s.infiniteLives;
       lblInfLives.classList.toggle("active", !!s.infiniteLives);
 
@@ -3703,7 +3967,7 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
 
       if (s.state === "menu") {
         statRoom.textContent = "MENU (Press 0 / Enter)";
-        statInfo.textContent = "Fixed 16Hz · BBC SN76489";
+        statInfo.textContent = (s.bbcBehaviour ? "BBC Micro" : "ZX Spectrum") + " · 16Hz · SN76489";
       } else if (s.state === "gameover" || s.state === "complete") {
         statRoom.textContent = s.state === "complete" ? "QUEST COMPLETE" : "GAME OVER";
         statInfo.textContent = "Press any key for Menu";
@@ -3719,6 +3983,13 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
 
   window.__knightLore = game;
 
+  // Persist "BBC Micro behaviour" checkbox (ON by default)
+  try {
+    const savedBbc = localStorage.getItem("bbcgames_kl_bbc_behaviour");
+    if (savedBbc === "0") game.setBbcBehaviour(false);
+    else game.setBbcBehaviour(true);
+  } catch (_) {}
+
   // Toolbar controls
   selPalette.addEventListener("change", () => {
     game.setColorStyle(parseInt(selPalette.value, 10) || 0);
@@ -3728,6 +3999,13 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
   btnGfx.addEventListener("click", () => { game.toggleGfx(); canvas.focus(); });
   btnMute.addEventListener("click", () => { game.toggleMute(); canvas.focus(); });
   btnMusic.addEventListener("click", () => { game.toggleMusic(); canvas.focus(); });
+  chkBbcMode.addEventListener("change", () => {
+    const enabled = chkBbcMode.checked;
+    game.setBbcBehaviour(enabled);
+    try { localStorage.setItem("bbcgames_kl_bbc_behaviour", enabled ? "1" : "0"); } catch (_) {}
+    chkBbcMode.blur();
+    canvas.focus();
+  });
   chkInfLives.addEventListener("change", () => {
     game.setInfiniteLives(chkInfLives.checked);
     chkInfLives.blur();
