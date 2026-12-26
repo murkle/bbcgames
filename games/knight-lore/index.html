@@ -513,27 +513,42 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
         }
       }
     }
-    // Precompute 3-tone shade per lit pixel:
-    // 0 = checkerboard/dither shadow face, 1 = solid midtone, 2 = top highlight bevel
+    // Precompute 3-tone shade per lit pixel + interior 1x1 checkerboard dither mask
+    // (preserves 100% of crisp black outer outlines and isometric bevel seams, while
+    // allowing moving/shaded blocks to fill dither holes smoothly without 8 Hz LCD flicker)
     const shade = new Uint8Array(w * h);
+    const dither = new Uint8Array(w * h);
     for (let r = 0; r < h; r++) {
       const rowOff = r * w;
       const upOff = (r + 1) * w;
+      const dnOff = (r - 1) * w;
       for (let c = 0; c < w; c++) {
-        if (!img[rowOff + c]) continue;
         const left = c > 0 ? img[rowOff + c - 1] : 0;
         const right = c + 1 < w ? img[rowOff + c + 1] : 0;
         const up = r + 1 < h ? img[upOff + c] : 0;
-        if (!left && !right) {
-          shade[rowOff + c] = 0;
-        } else if (!up) {
-          shade[rowOff + c] = 2;
-        } else {
-          shade[rowOff + c] = 1;
+        const down = r > 0 ? img[dnOff + c] : 0;
+        if (img[rowOff + c]) {
+          if (!left && !right) {
+            shade[rowOff + c] = 0;
+          } else if (!up) {
+            shade[rowOff + c] = 2;
+          } else {
+            shade[rowOff + c] = 1;
+          }
+        } else if (mask[rowOff + c]) {
+          const edgeR = (c + 2 >= w) || !mask[rowOff + c + 2];
+          const edgeL = (c < 2) || !mask[rowOff + c - 2];
+          if (
+            (left && right && up && down) ||
+            (left && up && down && !right && edgeR) ||
+            (right && up && down && !left && edgeL)
+          ) {
+            dither[rowOff + c] = 1;
+          }
         }
       }
     }
-    return { wBytes, w, h, mask, img, shade, zone };
+    return { wBytes, w, h, mask, img, shade, dither, zone };
   }
 
   function decodeFontSheetPixels(rgba, sheetW) {
@@ -705,10 +720,10 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
 
     // Blit a sprite at pixel (px, py) where py is bottom row (0..191)
     // colorFn(srcR, srcC, w, h, shade) -> [R, G, B]
-    drawSprite(sprites, sprIdx, px, py, hflip, vflip, colorFn) {
+    drawSprite(sprites, sprIdx, px, py, hflip, vflip, colorFn, smoothDither = false) {
       const spr = sprites[sprIdx];
       if (!spr || spr.w === 0 || spr.h === 0) return;
-      const { w, h, mask, img, shade, zone } = spr;
+      const { w, h, mask, img, shade, dither, zone } = spr;
       const fb = this.fb;
       for (let r = 0; r < h; r++) {
         const sy = py + r;
@@ -729,7 +744,12 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
             fb[o] = rgb[0]; fb[o + 1] = rgb[1]; fb[o + 2] = rgb[2];
           } else if (m) {
             const o = (dstRowOff + sx) * 3;
-            fb[o] = 0; fb[o + 1] = 0; fb[o + 2] = 0;
+            if (smoothDither && dither && dither[sIdx]) {
+              const rgb = colorFn(srcR, srcC, w, h, 0, zone ? zone[sIdx] : 2);
+              fb[o] = rgb[0]; fb[o + 1] = rgb[1]; fb[o + 2] = rgb[2];
+            } else {
+              fb[o] = 0; fb[o + 1] = 0; fb[o + 2] = 0;
+            }
           }
         }
       }
@@ -1265,8 +1285,9 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
       if (t >= 80 && t <= 83) return flat(ZX_PALETTE[13]);
       if (t === 30 || t === 31 || (t >= 144 && t <= 159)) return flat(ZX_PALETTE[12]);
       if (t >= 160 && t <= 167) return flat(ZX_PALETTE[13]);
-      if (t === 141 || t === 142 || t === 84 || t === 85) return flat(ZX_PALETTE[14]);
-      if (t === 54 || t === 55 || t === 62 || t === 91 || t === 143) return flat(ZX_PALETTE[13]);
+      if (t === 141 || t === 142) return flat(ZX_PALETTE[14]);
+      if (t === 84 || t === 85) return shade3([168, 152, 0], ZX_PALETTE[14], ZX_PALETTE[14]);
+      if (t === 54 || t === 55 || t === 62 || t === 91 || t === 143) return shade3([0, 144, 160], ZX_PALETTE[13], ZX_PALETTE[13]);
       if (t === 8 || t === 9) return flat(ZX_PALETTE[15]);
       if (t === 4 || t === 5 || (t >= 128 && t <= 130)) return flat(ZX_PALETTE[12]);
       return flat(ZX_PALETTE[rc + 8]);
@@ -1474,14 +1495,20 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
     else if (iy.z >= cand.z + cand.h) zc = 2;
 
     // Y code: 0 if cand.y - cand.d >= iy.y + iy.d, 6 if iy.y - iy.d >= cand.y + cand.d, else 3
+    // Guard coplanar 0-thickness wall tiles (d===0 at same y) so they don't form mutual cycles
     let yc = 3;
-    if (cand.y - cand.d >= iy.y + iy.d) yc = 0;
-    else if (iy.y - iy.d >= cand.y + cand.d) yc = 6;
+    if (!(cand.d === 0 && iy.d === 0 && cand.y === iy.y)) {
+      if (cand.y - cand.d >= iy.y + iy.d) yc = 0;
+      else if (iy.y - iy.d >= cand.y + cand.d) yc = 6;
+    }
 
     // X code: 0 if cand.x - cand.w >= iy.x + iy.w, 18 if iy.x - iy.w >= cand.x + cand.w, else 9
+    // Guard coplanar 0-thickness wall tiles (w===0 at same x) so they don't form mutual cycles
     let xc = 9;
-    if (cand.x - cand.w >= iy.x + iy.w) xc = 0;
-    else if (iy.x - iy.w >= cand.x + cand.w) xc = 18;
+    if (!(cand.w === 0 && iy.w === 0 && cand.x === iy.x)) {
+      if (cand.x - cand.w >= iy.x + iy.w) xc = 0;
+      else if (iy.x - iy.w >= cand.x + cand.w) xc = 18;
+    }
 
     return DEPTH_ORDER[zc + yc + xc];
   }
@@ -1589,6 +1616,7 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
     enterMenu() {
       this.audio.stopTune();
       this.audio.stopCastleMusic();
+      this.keys.clear();
       this.screen.cycleStep = 0;
       this.state = "menu";
       this.menuPlayedTune = false;
@@ -1656,6 +1684,7 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
     startNewGame() {
       this.audio.unlock();
       this.audio.stopTune();
+      this.keys.clear();
       this.screen.cycleStep = 0;
 
       // Cleanly reset all state (fixes stale saved-record & wanted-list bugs!)
@@ -1727,6 +1756,7 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
     }
 
     loseLife(initialSpawn = false) {
+      this.keys.clear();
       cloneObjData(this.objs[0], this.savedPlayer[0]);
       cloneObjData(this.objs[1], this.savedPlayer[1]);
       this.transformFlagGraphic = 0;
@@ -2017,75 +2047,87 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
       let dy = obj.dy;
       let dz = obj.dz;
 
-      // --- 1. Z axis: Floor clip ---
-      while (obj.z + dz < this.roomSizeZ) {
-        obj.flags12 |= 4;
-        dz = this.shorten(dz);
-        if (dz === 0) break;
-      }
-      // --- 1b. Z axis: Object intersection ---
-      for (let i = 0; i < 40; i++) {
-        const other = this.objs[i];
-        if (!this.isSolid(other)) continue;
-        if (!this.intersectX(obj, other, 0) || !this.intersectY(obj, other, 0)) continue;
-        while (this.intersectZ(obj, other, dz)) {
+      // --- 1. Z axis: Floor clip & object intersection (Z80 CB45: skip if dz === 0) ---
+      if (dz !== 0) {
+        while (obj.z + dz < this.roomSizeZ) {
           obj.flags12 |= 4;
-          other.flags13 |= 8; // landed on!
-          this.exchangeHarm(obj, other);
-          // Riding carried velocity (if mover is pushable/movable, i.e., flags7 bit 2)
-          if (obj.flags7 & 4) {
-            if (dx === 0) dx = other.dx;
-            if (dy === 0) dy = other.dy;
-          }
           dz = this.shorten(dz);
           if (dz === 0) break;
         }
+        if (dz !== 0) {
+          for (let i = 0; i < 40; i++) {
+            const other = this.objs[i];
+            if (!this.isSolid(other)) continue;
+            if (!this.intersectX(obj, other, 0) || !this.intersectY(obj, other, 0)) continue;
+            while (this.intersectZ(obj, other, dz)) {
+              obj.flags12 |= 4;
+              other.flags13 |= 8; // landed on!
+              this.exchangeHarm(obj, other);
+              // Riding carried velocity (if mover is pushable/movable, i.e., flags7 bit 2)
+              if (obj.flags7 & 4) {
+                if (dx === 0) dx = other.dx;
+                if (dy === 0) dy = other.dy;
+              }
+              dz = this.shorten(dz);
+              if (dz === 0) break;
+            }
+            if (dz === 0) break; // Z80 CBDE: RET Z
+          }
+        }
       }
 
-      // --- 2. X axis: Wall clip ---
+      // --- 2. X axis: Wall clip & object intersection (skip if dx === 0) ---
       const skipWalls = ((obj.flags12 & 0xF0) !== 0) || ((obj.flags7 & 1) !== 0);
-      if (!skipWalls) {
-        while (Math.abs((obj.x + dx) - 128) + obj.w >= this.roomSizeX) {
-          obj.flags12 |= 1;
-          dx = this.shorten(dx);
-          if (dx === 0) break;
+      if (dx !== 0) {
+        if (!skipWalls) {
+          while (Math.abs((obj.x + dx) - 128) + obj.w >= this.roomSizeX) {
+            obj.flags12 |= 1;
+            dx = this.shorten(dx);
+            if (dx === 0) break;
+          }
         }
-      }
-      // --- 2b. X axis: Object intersection ---
-      const intendedDX = dx;
-      for (let i = 0; i < 40; i++) {
-        const other = this.objs[i];
-        if (!this.isSolid(other)) continue;
-        if (!this.intersectY(obj, other, 0) || !this.intersectZ(obj, other, dz)) continue;
-        while (this.intersectX(obj, other, dx)) {
-          obj.flags12 |= 1;
-          this.exchangeHarm(obj, other);
-          if (other.flags7 & 4) other.dx = intendedDX;
-          dx = this.shorten(dx);
-          if (dx === 0) break;
+        if (dx !== 0) {
+          const intendedDX = dx;
+          for (let i = 0; i < 40; i++) {
+            const other = this.objs[i];
+            if (!this.isSolid(other)) continue;
+            if (!this.intersectY(obj, other, 0) || !this.intersectZ(obj, other, dz)) continue;
+            while (this.intersectX(obj, other, dx)) {
+              obj.flags12 |= 1;
+              this.exchangeHarm(obj, other);
+              if (other.flags7 & 4) other.dx = intendedDX;
+              dx = this.shorten(dx);
+              if (dx === 0) break;
+            }
+            if (dx === 0) break; // Z80 CC2D: RET Z
+          }
         }
       }
 
-      // --- 3. Y axis: Wall clip ---
-      if (!skipWalls) {
-        while (Math.abs((obj.y + dy) - 128) + obj.d >= this.roomSizeY) {
-          obj.flags12 |= 2;
-          dy = this.shorten(dy);
-          if (dy === 0) break;
+      // --- 3. Y axis: Wall clip & object intersection (skip if dy === 0) ---
+      if (dy !== 0) {
+        if (!skipWalls) {
+          while (Math.abs((obj.y + dy) - 128) + obj.d >= this.roomSizeY) {
+            obj.flags12 |= 2;
+            dy = this.shorten(dy);
+            if (dy === 0) break;
+          }
         }
-      }
-      // --- 3b. Y axis: Object intersection ---
-      const intendedDY = dy;
-      for (let i = 0; i < 40; i++) {
-        const other = this.objs[i];
-        if (!this.isSolid(other)) continue;
-        if (!this.intersectX(obj, other, dx) || !this.intersectZ(obj, other, dz)) continue;
-        while (this.intersectY(obj, other, dy)) {
-          obj.flags12 |= 2;
-          this.exchangeHarm(obj, other);
-          if (other.flags7 & 4) other.dy = intendedDY;
-          dy = this.shorten(dy);
-          if (dy === 0) break;
+        if (dy !== 0) {
+          const intendedDY = dy;
+          for (let i = 0; i < 40; i++) {
+            const other = this.objs[i];
+            if (!this.isSolid(other)) continue;
+            if (!this.intersectX(obj, other, dx) || !this.intersectZ(obj, other, dz)) continue;
+            while (this.intersectY(obj, other, dy)) {
+              obj.flags12 |= 2;
+              this.exchangeHarm(obj, other);
+              if (other.flags7 & 4) other.dy = intendedDY;
+              dy = this.shorten(dy);
+              if (dy === 0) break;
+            }
+            if (dy === 0) break; // Z80 CC92: RET Z
+          }
         }
       }
 
@@ -2329,6 +2371,7 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
       if ((ctrl & 8) === 0) return;
       if ((p.flags12 & 0xF0) !== 0) return;
       if ((p.flags12 & 8) !== 0) return;
+      if (this.chkPlyrOOB(p)) return; // no jumping in doorway arch
       if (p.dz < -1) return;
       p.flags12 |= 8;
       p.dz = 8;
@@ -2404,7 +2447,7 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
       p.x = markerX;
       p.y = markerY;
       p.room = newRoom;
-      p.flags12 = (p.flags12 & 0x0F) | 0x30; // 3-frame room-entry walk
+      p.flags12 = 0x30; // 3-frame room-entry walk (clears jump/blocked bits)
       p.dx = p.dy = p.dz = 0;
 
       // Save respawn records (with real types in savedType, current type = 120 materialising)
@@ -2752,9 +2795,12 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
         const cur = ((t === 54 ? o.x : o.y) + 8) & 15;
         if (cur !== target) {
           const step = cur < target ? 1 : -1;
-          if (t === 54) o.dx = step; else o.dy = step;
+          if (t === 54) { o.dx = step; o.dy = 0; } else { o.dx = 0; o.dy = step; }
           o.dz = 1;
           this.decDZAndUpdateXYZ(o);
+        } else {
+          o.dx = 0;
+          o.dy = 0;
         }
         return false;
       }
@@ -3246,7 +3292,11 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
         const hflip = (o.flags7 & 0x40) !== 0;
         const vflip = (o.flags7 & 0x80) !== 0;
         const colFn = getSpriteColorFn(o.type, this.currRoomColor, styleId);
-        sc.drawSprite(spr, o.type, px, py, hflip, vflip, colFn);
+        const smoothDither = (
+          o.type === 54 || o.type === 55 || o.type === 62 ||
+          o.type === 84 || o.type === 85 || o.type === 91 || o.type === 143
+        );
+        sc.drawSprite(spr, o.type, px, py, hflip, vflip, colFn, smoothDither);
       };
 
       while (remaining > 0) {
@@ -3525,11 +3575,13 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
 
     togglePause() {
       if (this.state === "playing") {
+        this.keys.clear();
         this.state = "paused";
         this.audio.setCastleMusicPaused(true);
         this.audio.sndPause24();
         this.syncUI();
       } else if (this.state === "paused") {
+        this.keys.clear();
         this.state = "playing";
         this.audio.setCastleMusicPaused(false);
         this.audio.sndPause24();
@@ -3717,8 +3769,33 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
     }
   });
 
+  // Multi-touch pointer tracking & shared input reset
+  const activeTouchPointers = new Map();
+  function clearAllInputs() {
+    game.keys.clear();
+    activeTouchPointers.clear();
+    document.querySelectorAll("#touchbar .touch-btn.pressed").forEach((b) => b.classList.remove("pressed"));
+  }
+
   // Keyboard handling
+  const GAME_SCROLL_CODES = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"]);
   window.addEventListener("keydown", (e) => {
+    // Never capture OS/browser modifier chords (e.g. Cmd/Ctrl+Shift+...) into held game keys
+    if (e.ctrlKey || e.metaKey || e.altKey) {
+      game.keys.delete("ShiftLeft");
+      game.keys.delete("ShiftRight");
+      return;
+    }
+    // Self-heal any stuck Shift (Jump) key if Shift is not physically held
+    if (!e.shiftKey) {
+      game.keys.delete("ShiftLeft");
+      game.keys.delete("ShiftRight");
+    }
+    // Ignore keyboard auto-repeat (prevents Space held on menu from injecting a Jump into gameplay)
+    if (e.repeat) {
+      if (GAME_SCROLL_CODES.has(e.code)) e.preventDefault();
+      return;
+    }
     if (e.code === "KeyR" && (game.state === "playing" || game.state === "paused")) {
       game.enterMenu();
       e.preventDefault();
@@ -3729,14 +3806,18 @@ const KL_DATA = {"roomSizes":[{"x":64,"y":64,"z":128},{"x":32,"y":64,"z":128},{"
   });
   window.addEventListener("keyup", (e) => {
     game.onKeyUp(e.code);
+    if (!e.shiftKey) {
+      game.keys.delete("ShiftLeft");
+      game.keys.delete("ShiftRight");
+    }
   });
-  window.addEventListener("blur", () => {
-    game.keys.clear();
-    document.querySelectorAll("#touchbar .touch-btn.pressed").forEach((b) => b.classList.remove("pressed"));
+  window.addEventListener("blur", clearAllInputs);
+  window.addEventListener("contextmenu", clearAllInputs);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) clearAllInputs();
   });
 
   // Multi-touch phone/tablet controls (isometric 2x2 diagonal D-pad + Jump + Pick/Drop)
-  const activeTouchPointers = new Map();
   for (const btn of document.querySelectorAll("#touchbar .touch-btn")) {
     const code = btn.dataset.code;
     btn.addEventListener("pointerdown", (e) => {
