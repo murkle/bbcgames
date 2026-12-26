@@ -15,7 +15,7 @@ Playable BBC Micro game conversions in JavaScript and a reusable, cycle-accurate
 | **BBC Sound & Speech Demo (Google J2Wasm)** | <https://murkle.github.io/bbcgames/demos/bbc-sound/wasm.html> |
 | **BBC Sound & Speech Demo (Pure JS)** | <https://murkle.github.io/bbcgames/demos/bbc-sound/> |
 
-All three games (and the launcher hub) are installable **Progressive Web Apps (PWAs)** that pre-cache all game code, WasmGC audio, libraries, and icons so they launch and play **100% offline** on desktop, iOS, and Android. They also support clean **F11 fullscreen** (and touch double-tap fullscreen), swappable left/right-handed mobile touch controls, and plug-and-play **USB / Bluetooth gamepads & retro USB joysticks**.
+All three games are independently installable **Progressive Web Apps (PWAs)** (each with its own unique manifest `id`, non-overlapping `scope`, and custom icon) backed by a shared offline-first Service Worker so they launch and play **100% offline** on desktop, iOS, and Android. They also support clean **F11 fullscreen** (and touch double-tap fullscreen), swappable left/right-handed mobile touch controls, and plug-and-play **USB / Bluetooth gamepads & retro USB joysticks**.
 
 ## Repository Layout
 ```text
@@ -23,8 +23,7 @@ bbcgames/
 ├── .github/workflows/
 │   ├── deploy-pages.yml          # Auto-deploys static site to GitHub Pages on push to main
 │   └── build-wasm.yml            # Builds & verifies bbcsound.wasm from Java via Google J2Wasm
-├── index.html                    # Root launcher page (installable PWA hub)
-├── manifest.webmanifest          # Hub Web App Manifest (with per-game shortcuts)
+├── index.html                    # Root launcher page (cached offline)
 ├── sw.js                         # Offline-first Service Worker pre-caching all games & libs
 ├── icons/                        # Crisp retro PNG app icons (180, 192, 512, maskable 512)
 ├── games/

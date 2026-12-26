@@ -56,7 +56,7 @@ jobs:
       - name: Assemble static site
         run: |
           mkdir -p _site/lib/bbc-sound
-          cp index.html sw.js manifest.webmanifest _site/
+          cp index.html sw.js _site/
           cp -r icons _site/icons
           cp -r games _site/games
           cp -r demos _site/demos

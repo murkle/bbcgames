@@ -7,13 +7,12 @@
  */
 "use strict";
 
-const CACHE_NAME = "bbcgames-pwa-v1";
+const CACHE_NAME = "bbcgames-pwa-v2";
 
 const PRECACHE_FILES = [
   "index.html",
-  "manifest.webmanifest",
 
-  // Playable Games
+  // Playable Games (each is an independent installable PWA with its own manifest id & scope)
   "games/knight-lore/index.html",
   "games/knight-lore/manifest.webmanifest",
   "games/tetrapod/index.html",
