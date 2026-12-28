@@ -975,7 +975,8 @@ class GalacticFirebirdGame {
             a.timer = 0x50;
             a.hp = 3;
             a.pathIdx = 0;
-            a.weaponType = 0;
+            // Do not clear a.weaponType here (matches 6502 SpawnAstroWave):
+            // any in-flight super bomb or beam from a destroyed Astro must finish erasing off-screen.
           }
           break;
         }
@@ -1049,7 +1050,7 @@ class GalacticFirebirdGame {
         if (a.weaponY >= 0x7c) {
           this.display.drawVerticalBeam(a.weaponX, a.weaponY - 2, 8, 0x00);
           a.weaponType = 0;
-          a.state = 0;
+          if (a.state === 3) a.state = 0;
         } else if (a.state === 3) {
           a.state = 0;
           a.moveTimer = 0;

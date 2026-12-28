@@ -7,7 +7,7 @@
  */
 "use strict";
 
-const CACHE_NAME = "bbcgames-pwa-v6";
+const CACHE_NAME = "bbcgames-pwa-v7";
 
 const PRECACHE_FILES = [
   "index.html",
